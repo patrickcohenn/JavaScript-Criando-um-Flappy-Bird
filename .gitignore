@@ -1,0 +1,7 @@
+# Arquivos do Claude Code (ficam so na maquina)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Arquivos do sistema
+.DS_Store
