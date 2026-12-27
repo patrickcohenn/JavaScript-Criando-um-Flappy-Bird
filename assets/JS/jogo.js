@@ -16,7 +16,7 @@ som_CAIU.src = './assets/lib/efeitos/caiu.wav'   //Som Caiu
 som_PONTO.src = './assets/lib/efeitos/ponto.wav' //Som de ponto
 
 /*---------------------------------------------------------------------*/
-/*-          Dados salvos no navegador (recorde e som)                 */
+/*-          Dados salvos no navegador (recorde, som e volume)         */
 /*---------------------------------------------------------------------*/
 function leDado(chave) {
   try {
@@ -42,8 +42,21 @@ function alternaSom() {
   salvaDado('flappy-som', somLigado ? 'ligado' : 'desligado');
 }
 
+//Volume de 0 a 10
+const VOLUME_PADRAO = 7;
+const volumeSalvo = parseInt(leDado('flappy-volume'), 10);
+let volume = volumeSalvo >= 0 && volumeSalvo <= 10 ? volumeSalvo : VOLUME_PADRAO;
+
+function mudaVolume(novoVolume) {
+  volume = Math.min(10, Math.max(0, novoVolume));
+  salvaDado('flappy-volume', volume);
+  if (!somLigado) alternaSom(); //quem mexe no volume quer ouvir o jogo
+  tocaSom(som_PONTO); //amostra do volume escolhido
+}
+
 function tocaSom(som) {
   if (!somLigado) return;
+  som.volume = volume / 10;
   som.currentTime = 0;
   som.play().catch(() => {}); //o navegador pode bloquear o som
 }
@@ -481,14 +494,14 @@ const Telas = {
     },
     botoes: [
       criaBotao({
-        x: 90, y: 215, w: 140, h: 44, cor: '#e54d00',
+        x: 80, y: 215, w: 160, h: 44, cor: '#e54d00',
         texto: () => 'JOGAR',
         acao: () => mudarParaTela(Telas.INICIO),
       }),
       criaBotao({
-        x: 90, y: 269, w: 140, h: 36, cor: '#4c9a2a',
-        texto: () => somLigado ? 'SOM: LIGADO' : 'SOM: DESLIGADO',
-        acao: alternaSom,
+        x: 80, y: 269, w: 160, h: 36, cor: '#4c9a2a',
+        texto: () => 'CONFIGURAÇÕES',
+        acao: () => mudarParaTela(Telas.CONFIGURACOES),
       }),
     ],
     desenha() {
@@ -507,6 +520,63 @@ const Telas = {
       globais.chao.atualiza();
       globais.flappyBird.atualizaOFrameAtual();
       globais.flappyBird.y = 125 + Math.sin(frames / 15) * 5; //flutuando
+    }
+  },
+  CONFIGURACOES: {
+    botoes: [
+      criaBotao({
+        x: 30, y: 163, w: 40, h: 40, cor: '#e54d00',
+        texto: () => '-',
+        acao: () => mudaVolume(volume - 1),
+      }),
+      criaBotao({
+        x: 250, y: 163, w: 40, h: 40, cor: '#e54d00',
+        texto: () => '+',
+        acao: () => mudaVolume(volume + 1),
+      }),
+      criaBotao({
+        x: 90, y: 222, w: 140, h: 36, cor: '#4c9a2a',
+        texto: () => somLigado ? 'SOM: LIGADO' : 'SOM: DESLIGADO',
+        acao: alternaSom,
+      }),
+      criaBotao({
+        x: 90, y: 270, w: 140, h: 44, cor: '#e54d00',
+        texto: () => 'VOLTAR',
+        acao: () => mudarParaTela(Telas.MENU),
+      }),
+      //Cada barrinha do volume tambem pode ser clicada.
+      ...Array.from({length: 10}, (_, i) => criaBotao({
+        x: 80 + i * 16, y: 163, w: 15, h: 40,
+        invisivel: true,
+        acao: () => mudaVolume(i + 1),
+      })),
+    ],
+    desenha() {
+      planoDeFundo.desenha();
+      globais.chao.desenha();
+      desenhaTexto('Configurações', canvas.width / 2, 85, 48, '#fca311');
+      desenhaTexto(`Volume: ${volume * 10}%`, canvas.width / 2, 145, 30, 'white');
+      for (let i = 0; i < 10; i++) {
+        const altura = 13 + i * 3;
+        const x = 81 + i * 16;
+        contexto.fillStyle = '#543847';
+        contexto.fillRect(x, 203 - altura, 14, altura);
+        contexto.fillStyle = somLigado && i < volume ? '#fca311' : '#cfd8dc';
+        contexto.fillRect(x + 2, 205 - altura, 10, altura - 4);
+      }
+      Telas.CONFIGURACOES.botoes.forEach(botao => botao.desenha());
+    },
+    tecla() {
+      mudarParaTela(Telas.MENU);
+    },
+    teclas: {
+      ArrowLeft: () => mudaVolume(volume - 1),
+      ArrowRight: () => mudaVolume(volume + 1),
+      Escape: () => mudarParaTela(Telas.MENU),
+    },
+    atualiza() {
+      planoDeFundo.atualiza();
+      globais.chao.atualiza();
     }
   },
   INICIO:{
@@ -678,12 +748,19 @@ window.addEventListener("mousemove", function(evento) {
 });
 
 /*--------------------------------------------------------------------
-        Teclado: Espaco, seta para cima ou Enter jogam; M liga o som
+        Teclado: Espaco, seta para cima ou Enter jogam; M liga o som.
+        Nas configuracoes, setas para os lados mudam o volume e Esc volta.
 --------------------------------------------------------------------*/
 window.addEventListener("keydown", function(evento) {
   if (evento.ctrlKey || evento.altKey || evento.metaKey) return;
   if (evento.code === 'KeyM' && !evento.repeat) {
     alternaSom();
+    return;
+  }
+  const teclaDaTela = telaAtiva.teclas && telaAtiva.teclas[evento.code];
+  if (teclaDaTela) {
+    evento.preventDefault();
+    teclaDaTela();
     return;
   }
   if (!['Space', 'ArrowUp', 'Enter'].includes(evento.code)) return;
