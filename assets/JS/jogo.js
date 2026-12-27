@@ -1,4 +1,4 @@
-console.log('[Patrick Cohenn] Flappy Bird'); //Mostrar o que esta acontecendo e mostra que iniciou.
+console.log('[Patrick Cohenn] Voa, Nerd!'); //Mostrar o que esta acontecendo e mostra que iniciou.
 console.log ('Siga @xnerdbrasil');
 
 
@@ -34,22 +34,22 @@ function salvaDado(chave, valor) {
   }
 }
 
-let recorde = Number(leDado('flappy-recorde')) || 0;
-let somLigado = leDado('flappy-som') !== 'desligado';
+let recorde = Number(leDado('voanerd-recorde')) || 0;
+let somLigado = leDado('voanerd-som') !== 'desligado';
 
 function alternaSom() {
   somLigado = !somLigado;
-  salvaDado('flappy-som', somLigado ? 'ligado' : 'desligado');
+  salvaDado('voanerd-som', somLigado ? 'ligado' : 'desligado');
 }
 
 //Volume de 0 a 10
 const VOLUME_PADRAO = 7;
-const volumeSalvo = parseInt(leDado('flappy-volume'), 10);
+const volumeSalvo = parseInt(leDado('voanerd-volume'), 10);
 let volume = volumeSalvo >= 0 && volumeSalvo <= 10 ? volumeSalvo : VOLUME_PADRAO;
 
 function mudaVolume(novoVolume) {
   volume = Math.min(10, Math.max(0, novoVolume));
-  salvaDado('flappy-volume', volume);
+  salvaDado('voanerd-volume', volume);
   if (!somLigado) alternaSom(); //quem mexe no volume quer ouvir o jogo
   tocaSom(som_PONTO); //amostra do volume escolhido
 }
@@ -113,8 +113,8 @@ const planoDeFundo = {
 function criaChao() {
   const chao = {
     spriteX: 0, //(pronto inicial da imagem na PNGno exio X)
-    spriteY: 610, //(pronto inicial da imagem na PNGno exio Y)
-    largura: 224,
+    spriteY: 452, //(pronto inicial da imagem na PNGno exio Y)
+    largura: 336,
     altura: 112,
     x: 0, //(posicao no canvas)
     y: canvas.height-112, //(posicao no canvas)
@@ -122,7 +122,7 @@ function criaChao() {
     atualiza() {//funcao que cira movimento no chao.
       //console.log('vai chao!!');
       const movimentoDoCao = 1;
-      const repeteEm = chao.largura/2; //determinado um fim para reiniar o chao
+      const repeteEm = chao.largura; //determinado um fim para reiniar o chao
       const movimentacao = chao.x - movimentoDoCao; //Chao nao sai da tela
       chao.x = movimentacao % repeteEm; //movimentenado o chao.
       //console.log(chao.x);
@@ -161,7 +161,7 @@ function criaFlappyBird() {
     spriteY: 0, //(pronto inicial da imagem na PNGno exio Y)
     largura: 33,
     altura: 24,
-    x: 10, //(posicao no canvas)
+    x: 12, //(posicao no canvas)
     y: 60, //(posicao no canvas)
     pulo: 4.8,
     gravidade: 0.19,//Gravidade do jogo (Faz o passaro cair)
@@ -187,11 +187,17 @@ function criaFlappyBird() {
       flappyBird.y = flappyBird.y + flappyBird.velocidade; //Criando movimento de queda do Bird
     },
     
-    movimentos: [ //Criando os spirtes da asa batando.
+    movimentos: [ //Quadros da asa e da capa.
       {spriteX: 0, spriteY: 0},//acima
-      {spriteX: 0, spriteY: 26},//meio
-      {spriteX: 0, spriteY: 52},//baixo
+      {spriteX: 52, spriteY: 0},//meio
+      {spriteX: 104, spriteY: 0},//baixo
+      {spriteX: 52, spriteY: 0},//meio
     ],
+    susto: {spriteX: 156, spriteY: 0},
+    estaAssustado() {
+      //Caindo rapido ou depois de bater.
+      return flappyBird.velocidade > 5.5 || telaAtiva === Telas.GAMER_OVER;
+    },
   frameAtual: 0,
   //Calculando o movimento repetitivo do bater de asa do bird.
   atualizaOFrameAtual(){
@@ -208,19 +214,37 @@ function criaFlappyBird() {
   },
 
     desenha() {
-      const {spriteX, spriteY} = flappyBird.movimentos[flappyBird.frameAtual];
+      const {spriteX, spriteY} = flappyBird.estaAssustado()
+        ? flappyBird.susto
+        : flappyBird.movimentos[flappyBird.frameAtual];
       //Utilizando o maximo de parametros convorme os parametros.
       contexto.drawImage(
         sprites,/*image,*/
         spriteX, spriteY,
-        //flappyBird.spriteX, flappyBird.spriteY,/*sx, sy, Sprite x e Y (Coordenada onde esta o passaro na imagem).*/
-        flappyBird.largura, flappyBird.altura,/*sWidth, sHeight,(Tamanho do recorte na Sprite )*/
-        flappyBird.x, flappyBird.y,/*dx, dy, (Onde vamos densenha no Canvas)*/
-        flappyBird.largura, flappyBird.altura/*dWidth, dHeight (Tamanho do Bird)*/
+        48, 32,
+        //O desenho e maior que a area de colisao: a capa e as orelhas nao contam.
+        flappyBird.x - 11, flappyBird.y - 5,
+        48, 32
       );
     }
   }
   return flappyBird;
+}
+
+/*---------------------------------------------------------------------*/
+/*-            Fases: o obstaculo muda a cada 10 pontos                */
+/*---------------------------------------------------------------------*/
+const TORRES_Y = 48; //linha das torres na imagem
+const FASES = [
+  //quadros: posicao X da torre do chao na imagem; a do ceu fica 56px depois.
+  {nome: 'Biblioteca', quadros: [0]},
+  {nome: 'Cartuchos', quadros: [112]},
+  {nome: 'Servidores', quadros: [224, 336]}, //LEDs piscando
+  {nome: 'Masmorra', quadros: [448, 560]}, //chama das tochas
+];
+
+function faseDosPontos(pontos) {
+  return Math.min(Math.floor(pontos / 10), FASES.length - 1);
 }
 
 /*---------------------------------------------------------------------*/
@@ -230,17 +254,12 @@ function criaCanos() {
   const canos = {
       largura: 52,
       altura: 400,
-      chao: {
-        spriteX: 0,
-        spriteY: 169,
-      },
-     ceu: {
-        spriteX: 52,
-        spriteY: 169,
-      },
      espaco: 90, //abertura entre o cano do ceu e o do chao
      desenha(){
        canos.pares.forEach(function(par){
+        const fase = FASES[par.fase];
+        const quadro = Math.floor(frames / 15) % fase.quadros.length;
+        const spriteX = fase.quadros[quadro];
         const yRandom = par.y;
         //Desenho do Cano Ceu
         const canoCeuX = par.x;
@@ -248,7 +267,7 @@ function criaCanos() {
         
         contexto.drawImage(
            sprites,
-           canos.ceu.spriteX, canos.ceu.spriteY,
+           spriteX + 56, TORRES_Y, //torre do ceu
            canos.largura, canos.altura,
            canoCeuX, canoCeuY,
            canos.largura, canos.altura,
@@ -259,7 +278,7 @@ function criaCanos() {
         const canoChaoY = canos.altura + canos.espaco + yRandom;
         contexto.drawImage(
            sprites,
-           canos.chao.spriteX, canos.chao.spriteY,
+           spriteX, TORRES_Y, //torre do chao
            canos.largura, canos.altura,
            canoChaoX, canoChaoY,
            canos.largura, canos.altura,
@@ -287,6 +306,7 @@ function criaCanos() {
     },
 
     pares:[],
+    criados: 0,
     
     atualiza() {
       const passou100Frames = frames % 100 === 0;
@@ -297,7 +317,9 @@ function criaCanos() {
           //Iniclizando o cano no inico da tela
           x: canvas.width,
           y: -150 * (Math.random() + 1),
+          fase: faseDosPontos(canos.criados),
         });
+        canos.criados += 1;
       }
 
       for (const par of canos.pares) {
@@ -313,6 +335,11 @@ function criaCanos() {
           par.pontuado = true;
           globais.placar.pontuacao += 1;
           tocaSom(som_PONTO);
+          //Comecou uma fase nova: mostra o nome dela por 2 segundos.
+          const pontos = globais.placar.pontuacao;
+          if (faseDosPontos(pontos) !== faseDosPontos(pontos - 1)) {
+            globais.placar.avisoAte = frames + 120;
+          }
         }
       }
 
@@ -329,8 +356,13 @@ return canos;
 function criaPlacar() {
   const placar = {
     pontuacao: 0,
+    avisoAte: 0,
     desenha() {
       desenhaTexto(`${placar.pontuacao}`, canvas.width / 2, 50, 48, 'white');
+      if (frames < placar.avisoAte) {
+        const fase = faseDosPontos(placar.pontuacao);
+        desenhaTexto(`Fase ${fase + 1}: ${FASES[fase].nome}`, canvas.width / 2, 468, 32, '#ffc107');
+      }
     },
   }
   return placar;
@@ -343,13 +375,13 @@ function criaPlacar() {
 const mensagemMedalha = {
     w: 44,
     h: 44,
-    x: (((canvas.width/2) - 226/2) +27), //posicao no canvas eixo X
+    x: 74, //posicao no canvas eixo X
     y: 136,//posicao no canvas eixo y
     medalha: [
-      {minimo: 40, sX: 0,  sY: 78},//platina
-      {minimo: 30, sX: 0,  sY: 124},//ouro
-      {minimo: 20, sX: 48, sY: 78},//prata
-      {minimo: 10, sX: 48, sY: 124}//bronze
+      {minimo: 40, sX: 356, sY: 0},//platina
+      {minimo: 30, sX: 308, sY: 0},//ouro
+      {minimo: 20, sX: 260, sY: 0},//prata
+      {minimo: 10, sX: 212, sY: 0}//bronze
     ],
 
     desenha() {
@@ -386,20 +418,11 @@ function fazColisao (flappyBird, chao) {
 /*-                    Mensagem de 'Get REady'                         */
 /*---------------------------------------------------------------------*/
 const mensagemGetReady = {
-  sX: 134,
-  sY: 0,
-  w: 174,
-  h: 152,
-  x: ((canvas.width/2) - 174/2),//posicao no canvas eixo X
-  y: 50,//posicao no canvas eixo y
   desenha() {
-    contexto.drawImage (
-      sprites,
-      mensagemGetReady.sX, mensagemGetReady.sY,
-      mensagemGetReady.w, mensagemGetReady.h,
-      mensagemGetReady.x, mensagemGetReady.y,
-      mensagemGetReady.w, mensagemGetReady.h
-    );
+    const meio = canvas.width / 2;
+    desenhaTexto('Prepare-se!', meio, 150, 56, '#ffc107');
+    desenhaTexto('Clique, toque ou', meio, 205, 28, 'white');
+    desenhaTexto('aperte Espaço para voar', meio, 233, 28, 'white');
   }
 }
 
@@ -407,23 +430,31 @@ const mensagemGetReady = {
 /*-                    Mensagem de 'Gamer Over'                         */
 /*---------------------------------------------------------------------*/
 const mensagemGameOver = {
-  sX: 134,
-  sY: 153,
+  x: 47, //posicao no canvas eixo X
+  y: 50, //posicao no canvas eixo y
   w: 226,
-  h: 200,
-  x: ((canvas.width/2) - 226/2), //posicao no canvas eixo X
-  y: 50,//posicao no canvas eixo y
   desenha() {
-    contexto.drawImage (
-      sprites,
-      mensagemGameOver.sX, mensagemGameOver.sY,
-      mensagemGameOver.w, mensagemGameOver.h,
-      mensagemGameOver.x, mensagemGameOver.y,
-      mensagemGameOver.w, mensagemGameOver.h
-    );
+    const {x, y, w} = mensagemGameOver;
+    desenhaTexto('Fim de jogo', canvas.width / 2, y + 28, 52, '#ffc107');
+    contexto.fillStyle = '#1c1740';
+    contexto.fillRect(x, y + 44, w, 116);
+    contexto.fillStyle = '#635bff';
+    contexto.fillRect(x + 3, y + 47, w - 6, 110);
+    contexto.fillStyle = '#f3ecff';
+    contexto.fillRect(x + 7, y + 51, w - 14, 102);
+    contexto.fillStyle = '#d5cbf0'; //lugar da medalha
+    contexto.beginPath();
+    contexto.arc(x + 49, y + 108, 22, 0, Math.PI * 2);
+    contexto.fill();
+    contexto.font = '20px "VT323", monospace';
+    contexto.fillStyle = '#4038c8';
+    contexto.textAlign = 'center';
+    contexto.fillText('MEDALHA', x + 49, y + 74);
+    contexto.textAlign = 'right';
+    contexto.fillText('PONTOS', x + 204, y + 74);
+    contexto.fillText('RECORDE', x + 204, y + 118);
   }
 }
-
 
 /*---------------------------------------------------------------------*/
 /*-                       Textos e Botoes                              */
@@ -433,7 +464,7 @@ function desenhaTexto(texto, x, y, tamanho, cor, alinhamento = 'center') {
   contexto.textAlign = alinhamento;
   contexto.lineJoin = 'round';
   contexto.lineWidth = Math.max(4, tamanho / 9);
-  contexto.strokeStyle = '#543847';
+  contexto.strokeStyle = '#1c1740';
   contexto.strokeText(texto, x, y);
   contexto.fillStyle = cor;
   contexto.fillText(texto, x, y);
@@ -447,7 +478,7 @@ function criaBotao({x, y, w, h, texto, cor, acao, invisivel}) {
     acao,
     desenha() {
       if (invisivel) return; //o desenho ja vem na sprite
-      contexto.fillStyle = '#543847';
+      contexto.fillStyle = '#1c1740';
       contexto.fillRect(x, y, w, h);
       contexto.fillStyle = 'white';
       contexto.fillRect(x + 3, y + 3, w - 6, h - 6);
@@ -494,12 +525,12 @@ const Telas = {
     },
     botoes: [
       criaBotao({
-        x: 80, y: 215, w: 160, h: 44, cor: '#e54d00',
+        x: 80, y: 215, w: 160, h: 44, cor: '#e8364f',
         texto: () => 'JOGAR',
         acao: () => mudarParaTela(Telas.INICIO),
       }),
       criaBotao({
-        x: 80, y: 269, w: 160, h: 36, cor: '#4c9a2a',
+        x: 80, y: 269, w: 160, h: 36, cor: '#2a65a5',
         texto: () => 'CONFIGURAÇÕES',
         acao: () => mudarParaTela(Telas.CONFIGURACOES),
       }),
@@ -507,7 +538,7 @@ const Telas = {
     desenha() {
       planoDeFundo.desenha();
       globais.chao.desenha();
-      desenhaTexto('Flappy Bird', canvas.width / 2, 95, 64, '#fca311');
+      desenhaTexto('Voa, Nerd!', canvas.width / 2, 95, 68, '#ffc107');
       globais.flappyBird.desenha();
       desenhaTexto(`Recorde: ${recorde}`, canvas.width / 2, 195, 30, 'white');
       Telas.MENU.botoes.forEach(botao => botao.desenha());
@@ -519,28 +550,28 @@ const Telas = {
       planoDeFundo.atualiza();
       globais.chao.atualiza();
       globais.flappyBird.atualizaOFrameAtual();
-      globais.flappyBird.y = 125 + Math.sin(frames / 15) * 5; //flutuando
+      globais.flappyBird.y = 128 + Math.sin(frames / 15) * 5; //flutuando
     }
   },
   CONFIGURACOES: {
     botoes: [
       criaBotao({
-        x: 30, y: 163, w: 40, h: 40, cor: '#e54d00',
+        x: 30, y: 163, w: 40, h: 40, cor: '#e8364f',
         texto: () => '-',
         acao: () => mudaVolume(volume - 1),
       }),
       criaBotao({
-        x: 250, y: 163, w: 40, h: 40, cor: '#e54d00',
+        x: 250, y: 163, w: 40, h: 40, cor: '#e8364f',
         texto: () => '+',
         acao: () => mudaVolume(volume + 1),
       }),
       criaBotao({
-        x: 90, y: 222, w: 140, h: 36, cor: '#4c9a2a',
+        x: 90, y: 222, w: 140, h: 36, cor: '#2a65a5',
         texto: () => somLigado ? 'SOM: LIGADO' : 'SOM: DESLIGADO',
         acao: alternaSom,
       }),
       criaBotao({
-        x: 90, y: 270, w: 140, h: 44, cor: '#e54d00',
+        x: 90, y: 270, w: 140, h: 44, cor: '#e8364f',
         texto: () => 'VOLTAR',
         acao: () => mudarParaTela(Telas.MENU),
       }),
@@ -554,14 +585,14 @@ const Telas = {
     desenha() {
       planoDeFundo.desenha();
       globais.chao.desenha();
-      desenhaTexto('Configurações', canvas.width / 2, 85, 48, '#fca311');
+      desenhaTexto('Configurações', canvas.width / 2, 85, 48, '#ffc107');
       desenhaTexto(`Volume: ${volume * 10}%`, canvas.width / 2, 145, 30, 'white');
       for (let i = 0; i < 10; i++) {
         const altura = 13 + i * 3;
         const x = 81 + i * 16;
-        contexto.fillStyle = '#543847';
+        contexto.fillStyle = '#1c1740';
         contexto.fillRect(x, 203 - altura, 14, altura);
-        contexto.fillStyle = somLigado && i < volume ? '#fca311' : '#cfd8dc';
+        contexto.fillStyle = somLigado && i < volume ? '#ffc107' : '#cfd8dc';
         contexto.fillRect(x + 2, 205 - altura, 10, altura - 4);
       }
       Telas.CONFIGURACOES.botoes.forEach(botao => botao.desenha());
@@ -644,19 +675,18 @@ Telas.GAMER_OVER = {
     Telas.GAMER_OVER.inicio = frames;
     if (globais.placar.pontuacao > recorde) {
       recorde = globais.placar.pontuacao;
-      salvaDado('flappy-recorde', recorde);
+      salvaDado('voanerd-recorde', recorde);
     }
   },
   botoes: [
-    //O botao START ja vem desenhado junto da mensagem de Game Over.
     criaBotao({
-      x: mensagemGameOver.x + 72, y: mensagemGameOver.y + 172, w: 82, h: 28,
-      invisivel: true,
+      x: 80, y: 222, w: 160, h: 40, cor: '#e8364f',
+      texto: () => 'JOGAR DE NOVO',
       acao: () => mudarParaTela(Telas.INICIO),
     }),
     criaBotao({
-      x: mensagemGameOver.x + 72, y: mensagemGameOver.y + 206, w: 82, h: 28,
-      cor: '#4c9a2a',
+      x: 100, y: 270, w: 120, h: 34,
+      cor: '#2a65a5',
       texto: () => 'MENU',
       acao: () => mudarParaTela(Telas.MENU),
     }),
@@ -669,8 +699,8 @@ Telas.GAMER_OVER = {
     mensagemGameOver.desenha();
     mensagemMedalha.desenha();
     const direita = mensagemGameOver.x + 204;
-    desenhaTexto(`${globais.placar.pontuacao}`, direita, 141, 26, 'white', 'right');
-    desenhaTexto(`${recorde}`, direita, 183, 26, 'white', 'right');
+    desenhaTexto(`${globais.placar.pontuacao}`, direita, 148, 28, 'white', 'right');
+    desenhaTexto(`${recorde}`, direita, 192, 28, 'white', 'right');
     Telas.GAMER_OVER.botoes.forEach(botao => botao.desenha());
   },
   tecla() {
