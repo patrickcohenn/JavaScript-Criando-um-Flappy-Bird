@@ -18,6 +18,10 @@ body {
 }
   /*Borda pra o jogo*/
 canvas {
+  /*Cresce com a janela sem cortar: limite de altura ou de largura (3:2)*/
+  height: min(96vh, 144vw);
+  height: min(96dvh, 144vw);
+  width: auto;
   border-radius: 16px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
   touch-action: manipulation; /*sem zoom ao tocar rapido no celular*/
