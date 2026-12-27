@@ -373,15 +373,24 @@ function criaPlacar() {
 /*-                         Criando Medalha                            */
 /*---------------------------------------------------------------------*/
 const mensagemMedalha = {
+    //Ex.: "Faltam 7 para o bronze"
+    textoDaProxima(pontos) {
+      const proxima = mensagemMedalha.medalha
+        .filter(medalha => pontos < medalha.minimo)
+        .pop(); //a lista vai da maior para a menor
+      if (!proxima) return 'Medalha máxima!';
+      const faltam = proxima.minimo - pontos;
+      return `${faltam === 1 ? 'Falta' : 'Faltam'} ${faltam} para ${proxima.nome}`;
+    },
     w: 44,
     h: 44,
     x: 74, //posicao no canvas eixo X
     y: 136,//posicao no canvas eixo y
     medalha: [
-      {minimo: 40, sX: 356, sY: 0},//platina
-      {minimo: 30, sX: 308, sY: 0},//ouro
-      {minimo: 20, sX: 260, sY: 0},//prata
-      {minimo: 10, sX: 212, sY: 0}//bronze
+      {minimo: 40, nome: 'a platina', sX: 356, sY: 0},//platina
+      {minimo: 30, nome: 'o ouro', sX: 308, sY: 0},//ouro
+      {minimo: 20, nome: 'a prata', sX: 260, sY: 0},//prata
+      {minimo: 10, nome: 'o bronze', sX: 212, sY: 0}//bronze
     ],
 
     desenha() {
@@ -437,11 +446,11 @@ const mensagemGameOver = {
     const {x, y, w} = mensagemGameOver;
     desenhaTexto('Fim de jogo', canvas.width / 2, y + 28, 52, '#ffc107');
     contexto.fillStyle = '#1c1740';
-    contexto.fillRect(x, y + 44, w, 116);
+    contexto.fillRect(x, y + 44, w, 138);
     contexto.fillStyle = '#635bff';
-    contexto.fillRect(x + 3, y + 47, w - 6, 110);
+    contexto.fillRect(x + 3, y + 47, w - 6, 132);
     contexto.fillStyle = '#f3ecff';
-    contexto.fillRect(x + 7, y + 51, w - 14, 102);
+    contexto.fillRect(x + 7, y + 51, w - 14, 124);
     contexto.fillStyle = '#d5cbf0'; //lugar da medalha
     contexto.beginPath();
     contexto.arc(x + 49, y + 108, 22, 0, Math.PI * 2);
@@ -450,6 +459,10 @@ const mensagemGameOver = {
     contexto.fillStyle = '#4038c8';
     contexto.textAlign = 'center';
     contexto.fillText('MEDALHA', x + 49, y + 74);
+    contexto.fillText(
+      mensagemMedalha.textoDaProxima(globais.placar.pontuacao),
+      canvas.width / 2, y + 168
+    );
     contexto.textAlign = 'right';
     contexto.fillText('PONTOS', x + 204, y + 74);
     contexto.fillText('RECORDE', x + 204, y + 118);
@@ -680,12 +693,12 @@ Telas.GAMER_OVER = {
   },
   botoes: [
     criaBotao({
-      x: 80, y: 222, w: 160, h: 40, cor: '#e8364f',
+      x: 80, y: 242, w: 160, h: 40, cor: '#e8364f',
       texto: () => 'JOGAR DE NOVO',
       acao: () => mudarParaTela(Telas.INICIO),
     }),
     criaBotao({
-      x: 100, y: 270, w: 120, h: 34,
+      x: 100, y: 290, w: 120, h: 34,
       cor: '#2a65a5',
       texto: () => 'MENU',
       acao: () => mudarParaTela(Telas.MENU),
