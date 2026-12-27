@@ -84,6 +84,16 @@ let frames = 0;
 const canvas = document.querySelector('canvas');  //Selecionando a Tag do Canvas.
 const contexto = canvas.getContext('2d'); // Definido jogo como 2D.
 
+//O jogo inteiro usa medidas de 320x480. O desenho sai 3 vezes maior, para
+//continuar nitido quando o CSS aumenta o jogo na tela.
+const LARGURA = 320;
+const ALTURA = 480;
+const ESCALA = 3;
+canvas.width = LARGURA * ESCALA;
+canvas.height = ALTURA * ESCALA;
+contexto.scale(ESCALA, ESCALA);
+contexto.imageSmoothingEnabled = false; //pixel art sem borrar
+
 /*---------------------------------------------------------------------*/
 /*-                           Background                               */
 /*-                         Criando Fundo                              */
@@ -91,19 +101,23 @@ const contexto = canvas.getContext('2d'); // Definido jogo como 2D.
 const planoDeFundo = {
   x: 0, //(posicao no canvas)
   velocidade: 0.25, //bem mais lento que os canos, para dar profundidade
+  largura: 1485, //a imagem e reduzida para caber acima do chao
+  altura: 368,
   atualiza() {
-    if (!cenario.naturalWidth) return;
-    planoDeFundo.x = (planoDeFundo.x - planoDeFundo.velocidade) % cenario.naturalWidth;
+    planoDeFundo.x = (planoDeFundo.x - planoDeFundo.velocidade) % planoDeFundo.largura;
   },
   desenha() {
     contexto.fillStyle = '#58b7e5';
-    contexto.fillRect(0, 0, canvas.width, canvas.height);
+    contexto.fillRect(0, 0, LARGURA, ALTURA);
     if (!cenario.naturalWidth) return; //imagem ainda nao carregou
 
     //A imagem e espelhada, entao as pontas se encaixam ao repetir.
-    const x = Math.floor(planoDeFundo.x);
-    contexto.drawImage(cenario, x, 0);
-    contexto.drawImage(cenario, x + cenario.naturalWidth, 0);
+    const {largura, altura} = planoDeFundo;
+    const x = Math.floor(planoDeFundo.x * ESCALA) / ESCALA;
+    contexto.imageSmoothingEnabled = true;
+    contexto.drawImage(cenario, x, 0, largura, altura);
+    contexto.drawImage(cenario, x + largura, 0, largura, altura);
+    contexto.imageSmoothingEnabled = false;
   }
 }
 
@@ -117,7 +131,7 @@ function criaChao() {
     largura: 336,
     altura: 112,
     x: 0, //(posicao no canvas)
-    y: canvas.height-112, //(posicao no canvas)
+    y: ALTURA-112, //(posicao no canvas)
     
     atualiza() {//funcao que cira movimento no chao.
       //console.log('vai chao!!');
@@ -315,7 +329,7 @@ function criaCanos() {
         //Deixando a variacao dos canos aleatorio.
         canos.pares.push({
           //Iniclizando o cano no inico da tela
-          x: canvas.width,
+          x: LARGURA,
           y: -150 * (Math.random() + 1),
           fase: faseDosPontos(canos.criados),
         });
@@ -358,10 +372,10 @@ function criaPlacar() {
     pontuacao: 0,
     avisoAte: 0,
     desenha() {
-      desenhaTexto(`${placar.pontuacao}`, canvas.width / 2, 50, 48, 'white');
+      desenhaTexto(`${placar.pontuacao}`, LARGURA / 2, 50, 48, 'white');
       if (frames < placar.avisoAte) {
         const fase = faseDosPontos(placar.pontuacao);
-        desenhaTexto(`Fase ${fase + 1}: ${FASES[fase].nome}`, canvas.width / 2, 468, 32, '#ffc107');
+        desenhaTexto(`Fase ${fase + 1}: ${FASES[fase].nome}`, LARGURA / 2, 468, 32, '#ffc107');
       }
     },
   }
@@ -428,7 +442,7 @@ function fazColisao (flappyBird, chao) {
 /*---------------------------------------------------------------------*/
 const mensagemGetReady = {
   desenha() {
-    const meio = canvas.width / 2;
+    const meio = LARGURA / 2;
     desenhaTexto('Prepare-se!', meio, 150, 56, '#ffc107');
     desenhaTexto('Clique, toque ou', meio, 205, 28, 'white');
     desenhaTexto('aperte Espaço para voar', meio, 233, 28, 'white');
@@ -444,7 +458,7 @@ const mensagemGameOver = {
   w: 226,
   desenha() {
     const {x, y, w} = mensagemGameOver;
-    desenhaTexto('Fim de jogo', canvas.width / 2, y + 28, 52, '#ffc107');
+    desenhaTexto('Fim de jogo', LARGURA / 2, y + 28, 52, '#ffc107');
     contexto.fillStyle = '#1c1740';
     contexto.fillRect(x, y + 44, w, 138);
     contexto.fillStyle = '#635bff';
@@ -461,7 +475,7 @@ const mensagemGameOver = {
     contexto.fillText('MEDALHA', x + 49, y + 74);
     contexto.fillText(
       mensagemMedalha.textoDaProxima(globais.placar.pontuacao),
-      canvas.width / 2, y + 168
+      LARGURA / 2, y + 168
     );
     contexto.textAlign = 'right';
     contexto.fillText('PONTOS', x + 204, y + 74);
@@ -533,7 +547,7 @@ const Telas = {
   MENU: {
     inicializa() {
       globais.flappyBird = criaFlappyBird();
-      globais.flappyBird.x = (canvas.width - globais.flappyBird.largura) / 2;
+      globais.flappyBird.x = (LARGURA - globais.flappyBird.largura) / 2;
       globais.chao = criaChao();
     },
     botoes: [
@@ -551,9 +565,9 @@ const Telas = {
     desenha() {
       planoDeFundo.desenha();
       globais.chao.desenha();
-      desenhaTexto('Voa, Nerd!', canvas.width / 2, 95, 68, '#ffc107');
+      desenhaTexto('Voa, Nerd!', LARGURA / 2, 95, 68, '#ffc107');
       globais.flappyBird.desenha();
-      desenhaTexto(`Recorde: ${recorde}`, canvas.width / 2, 195, 30, 'white');
+      desenhaTexto(`Recorde: ${recorde}`, LARGURA / 2, 195, 30, 'white');
       Telas.MENU.botoes.forEach(botao => botao.desenha());
     },
     tecla() {
@@ -598,8 +612,8 @@ const Telas = {
     desenha() {
       planoDeFundo.desenha();
       globais.chao.desenha();
-      desenhaTexto('Configurações', canvas.width / 2, 85, 48, '#ffc107');
-      desenhaTexto(`Volume: ${volume * 10}%`, canvas.width / 2, 145, 30, 'white');
+      desenhaTexto('Configurações', LARGURA / 2, 85, 48, '#ffc107');
+      desenhaTexto(`Volume: ${volume * 10}%`, LARGURA / 2, 145, 30, 'white');
       for (let i = 0; i < 10; i++) {
         const altura = 13 + i * 3;
         const x = 81 + i * 16;
@@ -766,8 +780,8 @@ function loop(tempoAtual) {
 function pontoNoCanvas(evento) {
   const area = canvas.getBoundingClientRect();
   return {
-    x: (evento.clientX - area.left) * canvas.width / area.width,
-    y: (evento.clientY - area.top) * canvas.height / area.height,
+    x: (evento.clientX - area.left) * LARGURA / area.width,
+    y: (evento.clientY - area.top) * ALTURA / area.height,
   };
 }
 
