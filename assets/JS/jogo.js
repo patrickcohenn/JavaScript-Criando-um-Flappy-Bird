@@ -15,6 +15,39 @@ som_PULO.src = './assets/lib/efeitos/pulo.wav'   //som de Pulo
 som_CAIU.src = './assets/lib/efeitos/caiu.wav'   //Som Caiu
 som_PONTO.src = './assets/lib/efeitos/ponto.wav' //Som de ponto
 
+/*---------------------------------------------------------------------*/
+/*-          Dados salvos no navegador (recorde e som)                 */
+/*---------------------------------------------------------------------*/
+function leDado(chave) {
+  try {
+    return localStorage.getItem(chave);
+  } catch (erro) {
+    return null; //navegador com armazenamento bloqueado
+  }
+}
+
+function salvaDado(chave, valor) {
+  try {
+    localStorage.setItem(chave, valor);
+  } catch (erro) {
+    //sem armazenamento, o valor vale so ate fechar a pagina
+  }
+}
+
+let recorde = Number(leDado('flappy-recorde')) || 0;
+let somLigado = leDado('flappy-som') !== 'desligado';
+
+function alternaSom() {
+  somLigado = !somLigado;
+  salvaDado('flappy-som', somLigado ? 'ligado' : 'desligado');
+}
+
+function tocaSom(som) {
+  if (!somLigado) return;
+  som.currentTime = 0;
+  som.play().catch(() => {}); //o navegador pode bloquear o som
+}
+
 
 
 /*---------------------------------------------------------------------*/
@@ -22,6 +55,9 @@ som_PONTO.src = './assets/lib/efeitos/ponto.wav' //Som de ponto
 /*---------------------------------------------------------------------*/
 const sprites = new Image();
 sprites.src= './assets/lib/img/sprites.png';
+
+const cenario = new Image();
+cenario.src = './assets/lib/img/cenario.jpg';
 
 /*---------------------------------------------------------------------*/
 /*-            Craindo Varaiavel para calcuçar frame                   */
@@ -35,42 +71,26 @@ let frames = 0;
 const canvas = document.querySelector('canvas');  //Selecionando a Tag do Canvas.
 const contexto = canvas.getContext('2d'); // Definido jogo como 2D.
 
-function test(){
-  contexto.drawImage(
-    sprites, 161, 117, 33, 24, 10, 50, 34, 24)
-}
-
 /*---------------------------------------------------------------------*/
 /*-                           Background                               */
 /*-                         Criando Fundo                              */
 /*---------------------------------------------------------------------*/
 const planoDeFundo = {
-  spriteX: 390, //(pronto inicial da imagem na PNG no exio X)
-  spriteY: 0, //(pronto inicial da imagem na PNG no exio Y)
-  largura: 276,
-  altura: 204,
   x: 0, //(posicao no canvas)
-  y: canvas.height - 204, //(posicao no canvas)
+  velocidade: 0.25, //bem mais lento que os canos, para dar profundidade
+  atualiza() {
+    if (!cenario.naturalWidth) return;
+    planoDeFundo.x = (planoDeFundo.x - planoDeFundo.velocidade) % cenario.naturalWidth;
+  },
   desenha() {
-    contexto.fillStyle = '#70c5ce';
+    contexto.fillStyle = '#58b7e5';
     contexto.fillRect(0, 0, canvas.width, canvas.height);
+    if (!cenario.naturalWidth) return; //imagem ainda nao carregou
 
-    contexto.drawImage(
-      sprites,
-      planoDeFundo.spriteX, planoDeFundo.spriteY,
-      planoDeFundo.largura, planoDeFundo.altura,
-      planoDeFundo.x, planoDeFundo.y,
-      planoDeFundo.largura, planoDeFundo.altura
-    );
-
-    //Duplicando fundo
-    contexto.drawImage(
-      sprites,
-      planoDeFundo.spriteX, planoDeFundo.spriteY,
-      planoDeFundo.largura, planoDeFundo.altura,
-      (planoDeFundo.x+planoDeFundo.largura), planoDeFundo.y,
-      planoDeFundo.largura, planoDeFundo.altura
-    );
+    //A imagem e espelhada, entao as pontas se encaixam ao repetir.
+    const x = Math.floor(planoDeFundo.x);
+    contexto.drawImage(cenario, x, 0);
+    contexto.drawImage(cenario, x + cenario.naturalWidth, 0);
   }
 }
 
@@ -139,14 +159,14 @@ function criaFlappyBird() {
       console.log('I believe I can fly')
       flappyBird.velocidade = -flappyBird.pulo;
       console.log(flappyBird.velocidade);
-      som_PULO.play();
+      tocaSom(som_PULO);
 
     },
 
     atualiza() {
       if(fazColisao(flappyBird, globais.chao)) {
         console.log("colisao");
-        som_HIT.play();
+        tocaSom(som_HIT);
         mudarParaTela(Telas.GAMER_OVER);
         return;
       }
@@ -271,7 +291,7 @@ function criaCanos() {
         par.x = par.x - 2;
         if (canos.temColisaoComOFlappyBird(par)){
           console.log('Tem colisao com o cano!');
-          som_HIT.play();
+          tocaSom(som_HIT);
           mudarParaTela(Telas.GAMER_OVER);
           return;
         }
@@ -279,7 +299,7 @@ function criaCanos() {
         if (!par.pontuado && canos.passouDoFlappyBird(par)){
           par.pontuado = true;
           globais.placar.pontuacao += 1;
-          som_PONTO.play();
+          tocaSom(som_PONTO);
         }
       }
 
@@ -296,23 +316,8 @@ return canos;
 function criaPlacar() {
   const placar = {
     pontuacao: 0,
-    score: 0,
     desenha() {
-      contexto.font = '35px "VT323"';
-      contexto.fillStyle = 'white'; 
-      contexto.textAlign = 'right';
-      contexto.fillText(`${placar.pontuacao}`, canvas.width-15, 35);
-    },
-    atualiza() {
-      globais.placar.score = globais.placar.pontuacao;
-     /* Forma antiga de calcular o pontos.
-      const passouOIntervalo = frames % 120 === 0;
-      if(passouOIntervalo){
-        globais.placar.pontuacao += 1;
-        if (globais.placar.score < globais.placar.pontuacao){
-          globais.placar.score = globais.placar.pontuacao;
-        };
-      }*/
+      desenhaTexto(`${placar.pontuacao}`, canvas.width / 2, 50, 48, 'white');
     },
   }
   return placar;
@@ -323,29 +328,23 @@ function criaPlacar() {
 /*-                         Criando Medalha                            */
 /*---------------------------------------------------------------------*/
 const mensagemMedalha = {
-    sX: 48,
-    sY: 78,
     w: 44,
     h: 44,
     x: (((canvas.width/2) - 226/2) +27), //posicao no canvas eixo X
     y: 136,//posicao no canvas eixo y
-    //nivelMedalha: 0,
-    
-    medalha: [ //Criando os spirtes da asa batando.
-      {sX: 0,  sY: 78},//acima
-      {sX: 48, sY: 78},//meio
-      {sX: 0,  sY: 124},//baixo
-      {sX: 48, sY: 124}//baixo
+    medalha: [
+      {minimo: 40, sX: 0,  sY: 78},//platina
+      {minimo: 30, sX: 0,  sY: 124},//ouro
+      {minimo: 20, sX: 48, sY: 78},//prata
+      {minimo: 10, sX: 48, sY: 124}//bronze
     ],
 
-    atualizaMedalha(){//Mostrar nivel da medalha.
-      mensagemMedalha.nivelMedalha = 1;
-    },
-
     desenha() {
-
-      mensagemMedalha.atualizaMedalha();
-      const {sX, sY} = mensagemMedalha.medalha[mensagemMedalha.nivelMedalha]; 
+      const conquistada = mensagemMedalha.medalha.find(
+        medalha => globais.placar.pontuacao >= medalha.minimo
+      );
+      if (!conquistada) return; //menos de 10 pontos nao ganha medalha
+      const {sX, sY} = conquistada;
       contexto.drawImage (
         sprites,
         sX, sY,
@@ -364,7 +363,7 @@ function fazColisao (flappyBird, chao) {
   const flappyBirdY = flappyBird.y + flappyBird.altura;
   const chaoY = chao.y;
   if (flappyBirdY >= chaoY) {
-    som_CAIU.play();
+    tocaSom(som_CAIU);
     return true;
   }
   return false;
@@ -413,6 +412,44 @@ const mensagemGameOver = {
 }
 
 
+/*---------------------------------------------------------------------*/
+/*-                       Textos e Botoes                              */
+/*---------------------------------------------------------------------*/
+function desenhaTexto(texto, x, y, tamanho, cor, alinhamento = 'center') {
+  contexto.font = `${tamanho}px "VT323", monospace`;
+  contexto.textAlign = alinhamento;
+  contexto.lineJoin = 'round';
+  contexto.lineWidth = Math.max(4, tamanho / 9);
+  contexto.strokeStyle = '#543847';
+  contexto.strokeText(texto, x, y);
+  contexto.fillStyle = cor;
+  contexto.fillText(texto, x, y);
+}
+
+function criaBotao({x, y, w, h, texto, cor, acao, invisivel}) {
+  return {
+    contem(ponto) {
+      return ponto.x >= x && ponto.x <= x + w && ponto.y >= y && ponto.y <= y + h;
+    },
+    acao,
+    desenha() {
+      if (invisivel) return; //o desenho ja vem na sprite
+      contexto.fillStyle = '#543847';
+      contexto.fillRect(x, y, w, h);
+      contexto.fillStyle = 'white';
+      contexto.fillRect(x + 3, y + 3, w - 6, h - 6);
+      contexto.fillStyle = cor;
+      contexto.fillRect(x + 5, y + 5, w - 10, h - 10);
+      contexto.font = `${h - 12}px "VT323", monospace`;
+      contexto.textAlign = 'center';
+      contexto.textBaseline = 'middle';
+      contexto.fillStyle = 'white';
+      contexto.fillText(texto(), x + w / 2, y + h / 2 + 1);
+      contexto.textBaseline = 'alphabetic';
+    },
+  };
+}
+
 const globais = {};
 
 /*---------------------------------------------------------------------*/
@@ -436,6 +473,42 @@ function mudarParaTela(novaTela){
 /*-                        Tela Inicio                                 */
 /*---------------------------------------------------------------------*/
 const Telas = {
+  MENU: {
+    inicializa() {
+      globais.flappyBird = criaFlappyBird();
+      globais.flappyBird.x = (canvas.width - globais.flappyBird.largura) / 2;
+      globais.chao = criaChao();
+    },
+    botoes: [
+      criaBotao({
+        x: 90, y: 215, w: 140, h: 44, cor: '#e54d00',
+        texto: () => 'JOGAR',
+        acao: () => mudarParaTela(Telas.INICIO),
+      }),
+      criaBotao({
+        x: 90, y: 269, w: 140, h: 36, cor: '#4c9a2a',
+        texto: () => somLigado ? 'SOM: LIGADO' : 'SOM: DESLIGADO',
+        acao: alternaSom,
+      }),
+    ],
+    desenha() {
+      planoDeFundo.desenha();
+      globais.chao.desenha();
+      desenhaTexto('Flappy Bird', canvas.width / 2, 95, 64, '#fca311');
+      globais.flappyBird.desenha();
+      desenhaTexto(`Recorde: ${recorde}`, canvas.width / 2, 195, 30, 'white');
+      Telas.MENU.botoes.forEach(botao => botao.desenha());
+    },
+    tecla() {
+      mudarParaTela(Telas.INICIO);
+    },
+    atualiza() {
+      planoDeFundo.atualiza();
+      globais.chao.atualiza();
+      globais.flappyBird.atualizaOFrameAtual();
+      globais.flappyBird.y = 125 + Math.sin(frames / 15) * 5; //flutuando
+    }
+  },
   INICIO:{
     inicializa() {
       globais.flappyBird = criaFlappyBird();
@@ -444,7 +517,6 @@ const Telas = {
       globais.placar = criaPlacar();
     },
     desenha() {
-      globais.placar.desenha();
       planoDeFundo.desenha(); /*Desenhado o plano de fundo*/
       //globais.canos.desenha();
       globais.chao.desenha();/*Desenhado o Chao*/
@@ -456,7 +528,7 @@ const Telas = {
       mudarParaTela(Telas.JOGO);
     },
     atualiza() {
-      globais.placar.atualiza();
+      planoDeFundo.atualiza();
       globais.chao.atualiza();
       globais.flappyBird.atualizaOFrameAtual();
       //globais.canos.atualiza();
@@ -485,12 +557,12 @@ Telas.JOGO = {
     globais.flappyBird.pula();
   },
   atualiza(){
+    planoDeFundo.atualiza();
     globais.chao.atualiza();
     globais.flappyBird.atualizaOFrameAtual();
     globais.flappyBird.atualiza();
     if (telaAtiva !== Telas.JOGO) return; //Bateu no chao, a partida acabou.
     globais.canos.atualiza();
-    globais.placar.atualiza();
   }
 };
 
@@ -499,15 +571,43 @@ Telas.JOGO = {
 /*---------------------------------------------------------------------*/
 Telas.GAMER_OVER = {
   inicializa() {
-
+    Telas.GAMER_OVER.inicio = frames;
+    if (globais.placar.pontuacao > recorde) {
+      recorde = globais.placar.pontuacao;
+      salvaDado('flappy-recorde', recorde);
+    }
   },
+  botoes: [
+    //O botao START ja vem desenhado junto da mensagem de Game Over.
+    criaBotao({
+      x: mensagemGameOver.x + 72, y: mensagemGameOver.y + 172, w: 82, h: 28,
+      invisivel: true,
+      acao: () => mudarParaTela(Telas.INICIO),
+    }),
+    criaBotao({
+      x: mensagemGameOver.x + 72, y: mensagemGameOver.y + 206, w: 82, h: 28,
+      cor: '#4c9a2a',
+      texto: () => 'MENU',
+      acao: () => mudarParaTela(Telas.MENU),
+    }),
+  ],
   desenha() {
+    planoDeFundo.desenha();
+    globais.canos.desenha();
+    globais.chao.desenha();
+    globais.flappyBird.desenha();
     mensagemGameOver.desenha();
     mensagemMedalha.desenha();
-
+    const direita = mensagemGameOver.x + 204;
+    desenhaTexto(`${globais.placar.pontuacao}`, direita, 141, 26, 'white', 'right');
+    desenhaTexto(`${recorde}`, direita, 183, 26, 'white', 'right');
+    Telas.GAMER_OVER.botoes.forEach(botao => botao.desenha());
   },
-  click() {
-    mudarParaTela(Telas.INICIO);
+  tecla() {
+    //Meio segundo de espera, para quem ainda estava apertando para pular.
+    if (frames - Telas.GAMER_OVER.inicio >= 30) {
+      mudarParaTela(Telas.INICIO);
+    }
   },
   atualiza() {
   }
@@ -550,15 +650,51 @@ function loop(tempoAtual) {
                         Descobrindo onde o usuario
                         Esta clikc na tela
 --------------------------------------------------------------------*/
-window.addEventListener("click", function() {
-  if (telaAtiva.click){
+function pontoNoCanvas(evento) {
+  const area = canvas.getBoundingClientRect();
+  return {
+    x: (evento.clientX - area.left) * canvas.width / area.width,
+    y: (evento.clientY - area.top) * canvas.height / area.height,
+  };
+}
+
+function botaoNoPonto(evento) {
+  const ponto = pontoNoCanvas(evento);
+  return (telaAtiva.botoes || []).find(botao => botao.contem(ponto));
+}
+
+window.addEventListener("click", function(evento) {
+  //Telas com botoes so respondem nos botoes; nas outras vale a pagina toda.
+  if (telaAtiva.botoes) {
+    const botao = botaoNoPonto(evento);
+    if (botao) botao.acao();
+  } else {
     telaAtiva.click();
   }
+});
+
+window.addEventListener("mousemove", function(evento) {
+  canvas.style.cursor = botaoNoPonto(evento) ? 'pointer' : 'default';
+});
+
+/*--------------------------------------------------------------------
+        Teclado: Espaco, seta para cima ou Enter jogam; M liga o som
+--------------------------------------------------------------------*/
+window.addEventListener("keydown", function(evento) {
+  if (evento.ctrlKey || evento.altKey || evento.metaKey) return;
+  if (evento.code === 'KeyM' && !evento.repeat) {
+    alternaSom();
+    return;
+  }
+  if (!['Space', 'ArrowUp', 'Enter'].includes(evento.code)) return;
+  evento.preventDefault(); //nao rola a pagina
+  if (evento.repeat) return; //segurar a tecla nao conta como varios pulos
+  (telaAtiva.tecla || telaAtiva.click)();
 });
 
 /*--------------------------------------------------------------------
                         Inicio da Tela e Loop
 --------------------------------------------------------------------*/
-mudarParaTela(Telas.INICIO);
+mudarParaTela(Telas.MENU);
 
 requestAnimationFrame(loop);
