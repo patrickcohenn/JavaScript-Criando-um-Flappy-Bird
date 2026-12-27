@@ -147,9 +147,7 @@ function criaFlappyBird() {
       if(fazColisao(flappyBird, globais.chao)) {
         console.log("colisao");
         som_HIT.play();
-        setTimeout(()=>{
-          mudarParaTela(Telas.GAMER_OVER);
-        }, 50);
+        mudarParaTela(Telas.GAMER_OVER);
         return;
       }
       flappyBird.velocidade = flappyBird.velocidade + flappyBird.gravidade; // Fazendo o passaro cair cada vez mais rapido.
@@ -177,7 +175,6 @@ function criaFlappyBird() {
   },
 
     desenha() {
-      flappyBird.atualizaOFrameAtual();
       const {spriteX, spriteY} = flappyBird.movimentos[flappyBird.frameAtual];
       //Utilizando o maximo de parametros convorme os parametros.
       contexto.drawImage(
@@ -208,11 +205,10 @@ function criaCanos() {
         spriteX: 52,
         spriteY: 169,
       },
-     espaco: 80,
+     espaco: 90, //abertura entre o cano do ceu e o do chao
      desenha(){
        canos.pares.forEach(function(par){
         const yRandom = par.y;
-        const espacamentoEntreCanos = 90;
         //Desenho do Cano Ceu
         const canoCeuX = par.x;
         const canoCeuY = yRandom;
@@ -224,14 +220,10 @@ function criaCanos() {
            canoCeuX, canoCeuY,
            canos.largura, canos.altura,
          )
-         
-         par.canoCeu = {
-          x: canoCeuX,
-          y: canos.altura + canoCeuY,
-        }
+
          //Desenho Cano Chao
         const canoChaoX = par.x;
-        const canoChaoY = canos.altura + espacamentoEntreCanos + yRandom;
+        const canoChaoY = canos.altura + canos.espaco + yRandom;
         contexto.drawImage(
            sprites,
            canos.chao.spriteX, canos.chao.spriteY,
@@ -239,30 +231,26 @@ function criaCanos() {
            canoChaoX, canoChaoY,
            canos.largura, canos.altura,
         );
-        par.canoChao = {
-          x: canoChaoX,
-          y: canoChaoY,
-        }
-
        });
     },
 
-    temColisaoComOFlappyBird(par){
-      const cabecaDoFlappyBir = globais.flappyBird.y;
-      const peDoFlappyBird = globais.flappyBird.y + globais.flappyBird.altura;
+    //O cano ja ficou para tras do passaro? (6px de tolerancia)
+    passouDoFlappyBird(par){
+      return par.x + canos.largura <= globais.flappyBird.x + 6;
+    },
 
-      if ((globais.flappyBird.x-3 + globais.flappyBird.largura-3) >= par.x){
-        if(cabecaDoFlappyBir <= par.canoCeu.y-5){
-          console.log('Bateu a Cabeca');
-          return true;
-        };
-        if(peDoFlappyBird >= par.canoChao.y+5){
-          console.log('Bateu o pe');
-          return true;
-        };
-        som_PONTO.play();
+    temColisaoComOFlappyBird(par){
+      const flappyBird = globais.flappyBird;
+      const chegouNoCano = flappyBird.x + flappyBird.largura - 6 >= par.x;
+      if (!chegouNoCano || canos.passouDoFlappyBird(par)){
         return false;
-      };
+      }
+
+      const fimDoCanoCeu = par.y + canos.altura;
+      const inicioDoCanoChao = fimDoCanoCeu + canos.espaco;
+      const bateuACabeca = flappyBird.y <= fimDoCanoCeu - 5;
+      const bateuOPe = flappyBird.y + flappyBird.altura >= inicioDoCanoChao + 5;
+      return bateuACabeca || bateuOPe;
     },
 
     pares:[],
@@ -279,20 +267,24 @@ function criaCanos() {
         });
       }
 
-      canos.pares.forEach(function(par)  {
+      for (const par of canos.pares) {
         par.x = par.x - 2;
         if (canos.temColisaoComOFlappyBird(par)){
           console.log('Tem colisao com o cano!');
           som_HIT.play();
           mudarParaTela(Telas.GAMER_OVER);
+          return;
         }
-        if (par.x + canos.largura <= 0){
-          canos.pares.shift();
-          globais.placar.pontuacao += 1;//Pontucao por cano passado.
-          
-          //console.log('Deleta Cano')
+        //Pontua uma unica vez, quando o passaro termina de passar pelo cano.
+        if (!par.pontuado && canos.passouDoFlappyBird(par)){
+          par.pontuado = true;
+          globais.placar.pontuacao += 1;
+          som_PONTO.play();
         }
-      });
+      }
+
+      //Remove os canos que ja sairam da tela.
+      canos.pares = canos.pares.filter(par => par.x + canos.largura > 0);
     }
   }
 return canos;
@@ -466,6 +458,7 @@ const Telas = {
     atualiza() {
       globais.placar.atualiza();
       globais.chao.atualiza();
+      globais.flappyBird.atualizaOFrameAtual();
       //globais.canos.atualiza();
     }
   }
@@ -493,7 +486,9 @@ Telas.JOGO = {
   },
   atualiza(){
     globais.chao.atualiza();
+    globais.flappyBird.atualizaOFrameAtual();
     globais.flappyBird.atualiza();
+    if (telaAtiva !== Telas.JOGO) return; //Bateu no chao, a partida acabou.
     globais.canos.atualiza();
     globais.placar.atualiza();
   }
@@ -524,15 +519,30 @@ Telas.GAMER_OVER = {
 /*-            que irar desenhar sem para a imagem.                    */
 /*---------------------------------------------------------------------*/
 
-function loop() {
+//O jogo sempre avanca 60 passos por segundo, qualquer que seja a taxa do monitor.
+const PASSO_MS = 1000 / 60;
+const ATRASO_MAXIMO_MS = 100; //evita um salto ao voltar de outra aba
+let ultimoTempo = null;
+let tempoAcumulado = 0;
 
+function loop(tempoAtual) {
+  let decorrido = ultimoTempo === null ? PASSO_MS : tempoAtual - ultimoTempo;
+  ultimoTempo = tempoAtual;
+
+  //Em monitores de 60Hz o tempo oscila um pouco; arredondar evita tremidas.
+  if (Math.abs(decorrido - PASSO_MS) < 1.5) {
+    decorrido = PASSO_MS;
+  }
+  tempoAcumulado += Math.min(decorrido, ATRASO_MAXIMO_MS);
+
+  //A folga de 0.001 compensa o arredondamento das somas.
+  while (tempoAcumulado >= PASSO_MS - 0.001) {
+    telaAtiva.atualiza();
+    frames = frames+1; //atualizando os frames
+    tempoAcumulado -= PASSO_MS;
+  }
   telaAtiva.desenha();
-  telaAtiva.atualiza();
-  frames = frames+1; //atualizando os frames
-/*--------------------------------------------------------------------
-          Funcao para ter uma otimicacao no javaScrip. 
-                    Estudar mais ela.
---------------------------------------------------------------------*/
+
   requestAnimationFrame(loop);
 }
 
@@ -551,4 +561,4 @@ window.addEventListener("click", function() {
 --------------------------------------------------------------------*/
 mudarParaTela(Telas.INICIO);
 
-loop();
+requestAnimationFrame(loop);
