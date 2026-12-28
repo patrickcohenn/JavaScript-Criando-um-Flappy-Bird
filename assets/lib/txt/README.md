@@ -3,15 +3,17 @@ Jogo de voar entre obstáculos, feito em JavaScript puro para fins de estudo.
 
 A dificuldade sobe a cada fase:
 
-| Fase | Pontos | O que muda |
+| Fase | Obstáculos passados | O que muda |
 |---|---|---|
 | Biblioteca | 0 a 9 | Ritmo inicial |
 | Cartuchos | 10 a 19 | Um pouco mais rápido |
 | Servidores | 20 a 29 | Mais rápido e com passagem um pouco menor |
 | Masmorra | 30 a 49 | O ritmo mais difícil |
-| Aleatório | 50 em diante | A cada 10 pontos, sorteia o visual e o desafio: torres móveis ou passagem menor |
+| Aleatório | 50 em diante | A cada 10 obstáculos, sorteia o visual e o desafio: torres móveis ou passagem menor |
 
 No modo aleatório, o visual pode ser o de qualquer fase ou uma mistura de todas.
+
+Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendrive e poção) que valem 1 ponto extra e não adiantam as fases.
 
 **Medalhas:** bronze (10 pontos), prata (20), ouro (30), platina (40) e diamante (60).
 
@@ -22,5 +24,6 @@ No modo aleatório, o visual pode ser o de qualquer fase ou uma mistura de todas
 
 ## Arte e sons
 - Personagem, obstáculos, chão, medalhas e efeitos sonoros: criados para este jogo
+- Itens colecionáveis e brilho: imagens fornecidas pelo autor do projeto, reduzidas para o tamanho do jogo
 - Imagem de fundo: gerada por IA
 - Fonte: VT323, do Google Fonts
