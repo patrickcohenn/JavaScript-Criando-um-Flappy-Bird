@@ -62,12 +62,97 @@ function mudaVolume(novoVolume) {
   tocaSom(som_PONTO); //amostra do volume escolhido
 }
 
+const VOLUME_MUSICA_PADRAO = 5; //mais baixa que os efeitos
+const volumeMusicaSalvo = parseInt(leDado('voanerd-volume-musica'), 10);
+let volumeMusica = volumeMusicaSalvo >= 0 && volumeMusicaSalvo <= 10
+  ? volumeMusicaSalvo
+  : VOLUME_MUSICA_PADRAO;
+
+function mudaVolumeMusica(novoVolume) {
+  volumeMusica = Math.min(10, Math.max(0, novoVolume));
+  salvaDado('voanerd-volume-musica', volumeMusica);
+  if (!somLigado) alternaSom();
+}
+
 function tocaSom(som) {
   if (!somLigado) return;
   som.volume = volume / 10;
   som.currentTime = 0;
   som.play().catch(() => {}); //o navegador pode bloquear o som
 }
+
+/*---------------------------------------------------------------------*/
+/*-                             Musica                                 */
+/*---------------------------------------------------------------------*/
+function criaFaixa(arquivo) {
+  const audio = new Audio();
+  audio.preload = 'none'; //so baixa quando for tocar
+  audio.loop = true;
+  audio.src = `./assets/lib/musicas/${arquivo}`;
+  return {audio, forca: 0, pedindo: false, falhou: false}; //forca: 0 a 1
+}
+
+const musica = {
+  faixas: {
+    menu: criaFaixa('menu.mp3'),
+    partida: criaFaixa('partida.mp3'),
+    rapida: criaFaixa('rapida.mp3'),
+  },
+  obstaculosParaRapida: 20, //a partir dos Servidores
+  passosDaTroca: 40, //uma faixa some enquanto a outra aparece
+  liberada: false, //o navegador so deixa tocar depois de um clique ou tecla
+
+  //null: silencio (pausa, contagem, queda e Fim de jogo)
+  faixaDaTela() {
+    const {faixas} = musica;
+    if (!somLigado || volumeMusica === 0 || document.hidden) return null;
+    if (telaAtiva === Telas.MENU || telaAtiva === Telas.CONFIGURACOES) return faixas.menu;
+    if (telaAtiva === Telas.INICIO) return faixas.partida;
+    if (telaAtiva === Telas.JOGO) {
+      const rapida = globais.placar.passados >= musica.obstaculosParaRapida;
+      return rapida ? faixas.rapida : faixas.partida;
+    }
+    return null;
+  },
+
+  toca(faixa) {
+    if (!musica.liberada || faixa.pedindo || faixa.falhou || !faixa.audio.paused) return;
+    faixa.pedindo = true;
+    faixa.audio.volume = faixa.forca * volumeMusica / 10;
+    faixa.audio.play().catch(erro => {
+      if (erro.name === 'NotAllowedError') musica.liberada = false; //tenta no proximo toque
+      else if (erro.name !== 'AbortError') faixa.falhou = true; //arquivo com problema
+    }).then(() => {
+      faixa.pedindo = false;
+    });
+  },
+
+  //Cada faixa continua de onde parou, para o comeco nao repetir a cada partida.
+  atualiza() {
+    const escolhida = musica.faixaDaTela();
+    for (const faixa of Object.values(musica.faixas)) {
+      const mudanca = (faixa === escolhida ? 1 : -1) / musica.passosDaTroca;
+      faixa.forca = Math.min(1, Math.max(0, faixa.forca + mudanca));
+      faixa.audio.volume = faixa.forca * volumeMusica / 10;
+      if (faixa === escolhida) musica.toca(faixa);
+      else if (faixa.forca === 0 && !faixa.audio.paused) faixa.audio.pause();
+    }
+  },
+
+  //Chamada em cada toque, porque alguns celulares so tocam dentro dele.
+  libera() {
+    musica.liberada = true;
+    const escolhida = musica.faixaDaTela();
+    if (escolhida) musica.toca(escolhida);
+  },
+
+  silencia() {
+    for (const faixa of Object.values(musica.faixas)) {
+      faixa.forca = 0;
+      faixa.audio.pause();
+    }
+  },
+};
 
 
 
@@ -914,6 +999,39 @@ function criaBotao({x, y, w, h, texto, cor, acao, invisivel}) {
   };
 }
 
+//Os botoes - e + e as dez barrinhas clicaveis de um volume.
+function criaBotoesDeVolume(y, leVolume, muda) {
+  return [
+    criaBotao({
+      x: 30, y, w: 40, h: 40, cor: '#e8364f',
+      texto: () => '-',
+      acao: () => muda(leVolume() - 1),
+    }),
+    criaBotao({
+      x: 250, y, w: 40, h: 40, cor: '#e8364f',
+      texto: () => '+',
+      acao: () => muda(leVolume() + 1),
+    }),
+    ...Array.from({length: 10}, (_, i) => criaBotao({
+      x: 80 + i * 16, y, w: 15, h: 40,
+      invisivel: true,
+      acao: () => muda(i + 1),
+    })),
+  ];
+}
+
+function desenhaBarrasDeVolume(y, valor) {
+  const base = y + 40;
+  for (let i = 0; i < 10; i++) {
+    const altura = 13 + i * 3;
+    const x = 81 + i * 16;
+    contexto.fillStyle = '#1c1740';
+    contexto.fillRect(x, base - altura, 14, altura);
+    contexto.fillStyle = somLigado && i < valor ? '#ffc107' : '#cfd8dc';
+    contexto.fillRect(x + 2, base + 2 - altura, 10, altura - 4);
+  }
+}
+
 const globais = {};
 
 /*---------------------------------------------------------------------*/
@@ -975,46 +1093,27 @@ const Telas = {
   },
   CONFIGURACOES: {
     botoes: [
+      ...criaBotoesDeVolume(112, () => volume, mudaVolume),
+      ...criaBotoesDeVolume(197, () => volumeMusica, mudaVolumeMusica),
       criaBotao({
-        x: 30, y: 163, w: 40, h: 40, cor: '#e8364f',
-        texto: () => '-',
-        acao: () => mudaVolume(volume - 1),
-      }),
-      criaBotao({
-        x: 250, y: 163, w: 40, h: 40, cor: '#e8364f',
-        texto: () => '+',
-        acao: () => mudaVolume(volume + 1),
-      }),
-      criaBotao({
-        x: 90, y: 222, w: 140, h: 36, cor: '#2a65a5',
+        x: 90, y: 253, w: 140, h: 36, cor: '#2a65a5',
         texto: () => somLigado ? 'SOM: LIGADO' : 'SOM: DESLIGADO',
         acao: alternaSom,
       }),
       criaBotao({
-        x: 90, y: 270, w: 140, h: 44, cor: '#e8364f',
+        x: 90, y: 298, w: 140, h: 44, cor: '#e8364f',
         texto: () => 'VOLTAR',
         acao: () => mudarParaTela(Telas.MENU),
       }),
-      //Cada barrinha do volume tambem pode ser clicada.
-      ...Array.from({length: 10}, (_, i) => criaBotao({
-        x: 80 + i * 16, y: 163, w: 15, h: 40,
-        invisivel: true,
-        acao: () => mudaVolume(i + 1),
-      })),
     ],
     desenha() {
       planoDeFundo.desenha();
       globais.chao.desenha();
-      desenhaTexto('Configurações', LARGURA / 2, 85, 48, '#ffc107');
-      desenhaTexto(`Volume: ${volume * 10}%`, LARGURA / 2, 145, 30, 'white');
-      for (let i = 0; i < 10; i++) {
-        const altura = 13 + i * 3;
-        const x = 81 + i * 16;
-        contexto.fillStyle = '#1c1740';
-        contexto.fillRect(x, 203 - altura, 14, altura);
-        contexto.fillStyle = somLigado && i < volume ? '#ffc107' : '#cfd8dc';
-        contexto.fillRect(x + 2, 205 - altura, 10, altura - 4);
-      }
+      desenhaTexto('Configurações', LARGURA / 2, 58, 48, '#ffc107');
+      desenhaTexto(`Efeitos: ${volume * 10}%`, LARGURA / 2, 100, 28, 'white');
+      desenhaBarrasDeVolume(112, volume);
+      desenhaTexto(`Música: ${volumeMusica * 10}%`, LARGURA / 2, 185, 28, 'white');
+      desenhaBarrasDeVolume(197, volumeMusica);
       Telas.CONFIGURACOES.botoes.forEach(botao => botao.desenha());
     },
     tecla() {
@@ -1023,6 +1122,8 @@ const Telas = {
     teclas: {
       ArrowLeft: () => mudaVolume(volume - 1),
       ArrowRight: () => mudaVolume(volume + 1),
+      ArrowDown: () => mudaVolumeMusica(volumeMusica - 1),
+      ArrowUp: () => mudaVolumeMusica(volumeMusica + 1),
       Escape: () => mudarParaTela(Telas.MENU),
     },
     atualiza() {
@@ -1174,7 +1275,9 @@ function pausaSozinho() {
 }
 window.addEventListener("blur", pausaSozinho);
 document.addEventListener("visibilitychange", function() {
-  if (document.hidden) pausaSozinho();
+  if (!document.hidden) return;
+  pausaSozinho();
+  musica.silencia(); //o jogo para de rodar com a aba escondida
 });
 
 /*---------------------------------------------------------------------*/
@@ -1290,6 +1393,7 @@ function loop(tempoAtual) {
   //A folga de 0.001 compensa o arredondamento das somas.
   while (tempoAcumulado >= PASSO_MS - 0.001) {
     telaAtiva.atualiza();
+    musica.atualiza();
     frames = frames+1; //atualizando os frames
     tempoAcumulado -= PASSO_MS;
   }
@@ -1332,7 +1436,8 @@ window.addEventListener("mousemove", function(evento) {
 /*--------------------------------------------------------------------
         Teclado: Espaco, seta para cima ou Enter jogam; M liga o som.
         P ou Esc pausam a partida.
-        Nas configuracoes, setas para os lados mudam o volume e Esc volta.
+        Nas configuracoes, setas para os lados mudam os efeitos,
+        para cima e para baixo mudam a musica, e Esc volta.
 --------------------------------------------------------------------*/
 window.addEventListener("keydown", function(evento) {
   if (evento.ctrlKey || evento.altKey || evento.metaKey) return;
@@ -1353,6 +1458,10 @@ window.addEventListener("keydown", function(evento) {
   if (evento.repeat) return; //segurar a tecla nao conta como varios pulos
   (telaAtiva.tecla || telaAtiva.click)();
 });
+
+//Depois dos outros eventos, para ja valer a tela nova.
+window.addEventListener("click", musica.libera);
+window.addEventListener("keydown", musica.libera);
 
 /*--------------------------------------------------------------------
                         Inicio da Tela e Loop
