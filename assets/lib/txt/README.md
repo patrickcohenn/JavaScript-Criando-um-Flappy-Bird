@@ -23,7 +23,7 @@ Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendri
 - **Som:** tecla M, ou volume em Configurações
 
 ## Arte e sons
-- Personagem, obstáculos, chão, medalhas e efeitos sonoros: criados para este jogo
+- Personagem, obstáculos, chão e efeitos sonoros: criados para este jogo
 - Itens colecionáveis e brilho: imagens fornecidas pelo autor do projeto, reduzidas para o tamanho do jogo
-- Imagem de fundo: gerada por IA
+- Medalhas e imagem de fundo: geradas por IA
 - Fonte: VT323, do Google Fonts
