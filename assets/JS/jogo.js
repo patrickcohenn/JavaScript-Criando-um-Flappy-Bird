@@ -84,6 +84,10 @@ cenario.src = './assets/lib/img/cenario.jpg';
 const imagemItens = new Image();
 imagemItens.src = './assets/lib/img/itens.png';
 
+//Quadros de 144x144: uma linha para cada pose de POSES.
+const imagemCoruja = new Image();
+imagemCoruja.src = './assets/lib/img/coruja.png';
+
 const imagemMedalhas = new Image();
 imagemMedalhas.src = './assets/lib/img/medalhas.png';
 
@@ -178,6 +182,20 @@ function criaChao() {
 }
 
 /*---------------------------------------------------------------------*/
+/*-          Poses da coruja: subindo, caindo e depois de bater        */
+/*---------------------------------------------------------------------*/
+const POSES = {
+  quadro: 144, //tamanho de cada quadro na imagem
+  tamanho: 144 / ESCALA, //cada pixel da imagem vira um pixel do canvas
+  //ajusteY: centraliza o desenho na area de colisao.
+  subindo: {linha: 0, ajusteY: 0},
+  caindo: {linha: 1, ajusteY: -3},
+  bateu: {linha: 2, ajusteY: -4},
+  sequenciaDaBatida: [0, 1, 2, 1, 2, 1, 2, 3], //susto, tontura e olhos em X
+  passosPorQuadro: 14,
+};
+
+/*---------------------------------------------------------------------*/
 /*-                    Funcao cria FlappyBird'                         */
 /*---------------------------------------------------------------------*/
 function criaFlappyBird() {
@@ -222,10 +240,26 @@ function criaFlappyBird() {
       {spriteX: 104, spriteY: 0},//baixo
       {spriteX: 52, spriteY: 0},//meio
     ],
-    susto: {spriteX: 156, spriteY: 0},
-    estaAssustado() {
-      //Caindo rapido ou depois de bater.
-      return flappyBird.velocidade > 5.5 || telaAtiva === Telas.GAMER_OVER;
+    //Devolve null quando a coruja esta quase parada no ar: vale o bater de asas.
+    poseAtual() {
+      const {sequenciaDaBatida, passosPorQuadro} = POSES;
+      const ultimoQuadro = 3;
+      if (telaAtiva === Telas.GAMER_OVER) {
+        const passou = Math.floor((frames - Telas.GAMER_OVER.inicio) / passosPorQuadro);
+        const indice = Math.min(passou, sequenciaDaBatida.length - 1);
+        return {pose: POSES.bateu, quadro: sequenciaDaBatida[indice]};
+      }
+      const {velocidade, pulo} = flappyBird;
+      if (velocidade < -1) {
+        const subiu = (velocidade + pulo) / (pulo - 1); //0 no pulo, 1 no fim da subida
+        const quadro = Math.max(0, Math.min(ultimoQuadro, Math.floor(subiu * 4)));
+        return {pose: POSES.subindo, quadro};
+      }
+      if (velocidade > 2) {
+        //Quanto mais rapido cai, mais ela mergulha.
+        return {pose: POSES.caindo, quadro: Math.min(ultimoQuadro, Math.floor(velocidade - 2))};
+      }
+      return null;
     },
   frameAtual: 0,
   //Calculando o movimento repetitivo do bater de asa do bird.
@@ -243,9 +277,21 @@ function criaFlappyBird() {
   },
 
     desenha() {
-      const {spriteX, spriteY} = flappyBird.estaAssustado()
-        ? flappyBird.susto
-        : flappyBird.movimentos[flappyBird.frameAtual];
+      const atual = flappyBird.poseAtual();
+      if (atual) {
+        const {pose, quadro} = atual;
+        const y = flappyBird.y - 12 + pose.ajusteY;
+        contexto.drawImage(
+          imagemCoruja,
+          quadro * POSES.quadro, pose.linha * POSES.quadro,
+          POSES.quadro, POSES.quadro,
+          //Arredonda para o pixel do canvas, para o desenho nao tremer.
+          flappyBird.x - 9, Math.round(y * ESCALA) / ESCALA,
+          POSES.tamanho, POSES.tamanho
+        );
+        return;
+      }
+      const {spriteX, spriteY} = flappyBird.movimentos[flappyBird.frameAtual];
       //Utilizando o maximo de parametros convorme os parametros.
       contexto.drawImage(
         sprites,/*image,*/
@@ -998,8 +1044,8 @@ Telas.GAMER_OVER = {
     planoDeFundo.desenha();
     globais.canos.desenha();
     globais.chao.desenha();
-    globais.flappyBird.desenha();
     mensagemGameOver.desenha();
+    globais.flappyBird.desenha(); //na frente do quadro, para a tontura aparecer
     mensagemMedalha.desenha();
     const direita = mensagemGameOver.x + 204;
     desenhaTexto(`${globais.placar.pontuacao}`, direita, 148, 28, 'white', 'right');

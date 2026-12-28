@@ -24,6 +24,6 @@ Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendri
 
 ## Arte e sons
 - Personagem, obstáculos, chão e efeitos sonoros: criados para este jogo
-- Itens colecionáveis e brilho: imagens fornecidas pelo autor do projeto, reduzidas para o tamanho do jogo
+- Coruja subindo, caindo e batendo, itens colecionáveis e brilho: imagens fornecidas pelo autor do projeto, reduzidas para o tamanho do jogo
 - Medalhas e imagem de fundo: geradas por IA
 - Fonte: VT323, do Google Fonts
