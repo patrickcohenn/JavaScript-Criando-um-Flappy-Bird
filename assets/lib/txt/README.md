@@ -13,8 +13,11 @@ A dificuldade sobe a cada fase:
 
 No modo aleatório, o visual pode ser o de qualquer fase ou uma mistura de todas.
 
+**Medalhas:** bronze (10 pontos), prata (20), ouro (30), platina (40) e diamante (60).
+
 ## Como jogar
 - **Voar:** clique, toque, Espaço, seta para cima ou Enter
+- **Pausa:** tecla P, Esc ou o botão no canto da tela; o jogo também pausa ao trocar de aba ou janela
 - **Som:** tecla M, ou volume em Configurações
 
 ## Arte e sons
