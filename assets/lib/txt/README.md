@@ -22,10 +22,11 @@ Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendri
 ## Como jogar
 - **Voar:** clique, toque, Espaço, seta para cima ou Enter
 - **Pausa:** tecla P, Esc ou o botão no canto da tela; o jogo também pausa ao trocar de aba ou janela
-- **Som:** tecla M, ou volume em Configurações
+- **Som:** tecla M liga e desliga tudo; em Configurações, efeitos e música têm volumes separados
 
 ## Arte e sons
 - Personagem, obstáculos, chão e efeitos sonoros: criados para este jogo
 - Coruja subindo, caindo e batendo, itens colecionáveis e brilho: imagens fornecidas pelo autor do projeto, reduzidas para o tamanho do jogo
 - Medalhas e imagem de fundo: geradas por IA
+- Músicas: fornecidas pelo autor do projeto
 - Fonte: VT323, do Google Fonts
