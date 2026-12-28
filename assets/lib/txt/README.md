@@ -1,7 +1,17 @@
 # Voa, Nerd! [JavaScript]
 Jogo de voar entre obstáculos, feito em JavaScript puro para fins de estudo.
 
-A coruja passa por quatro fases, uma a cada 10 pontos: Biblioteca, Cartuchos, Servidores e Masmorra.
+A dificuldade sobe a cada fase:
+
+| Fase | Pontos | O que muda |
+|---|---|---|
+| Biblioteca | 0 a 9 | Ritmo inicial |
+| Cartuchos | 10 a 19 | Um pouco mais rápido |
+| Servidores | 20 a 29 | Mais rápido e com passagem um pouco menor |
+| Masmorra | 30 a 49 | O ritmo mais difícil |
+| Aleatório | 50 em diante | A cada 10 pontos, sorteia o visual e o desafio: torres móveis ou passagem menor |
+
+No modo aleatório, o visual pode ser o de qualquer fase ou uma mistura de todas.
 
 ## Como jogar
 - **Voar:** clique, toque, Espaço, seta para cima ou Enter
