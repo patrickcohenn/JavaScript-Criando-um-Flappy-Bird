@@ -9,11 +9,13 @@ const som_HIT =new Audio();
 const som_PULO = new Audio();
 const som_CAIU = new Audio();
 const som_PONTO = new Audio();
+const som_ITEM = new Audio();
 
 som_HIT.src = './assets/lib/efeitos/hit.wav'     //som de hit
 som_PULO.src = './assets/lib/efeitos/pulo.wav'   //som de Pulo
 som_CAIU.src = './assets/lib/efeitos/caiu.wav'   //Som Caiu
 som_PONTO.src = './assets/lib/efeitos/ponto.wav' //Som de ponto
+som_ITEM.src = './assets/lib/efeitos/item.wav'   //Som ao pegar um item
 
 /*---------------------------------------------------------------------*/
 /*-          Dados salvos no navegador (recorde, som e volume)         */
@@ -77,6 +79,10 @@ sprites.src= './assets/lib/img/sprites.png';
 
 const cenario = new Image();
 cenario.src = './assets/lib/img/cenario.jpg';
+
+//Quadros de 32x32: um item por fase e, depois, os 3 quadros do brilho.
+const imagemItens = new Image();
+imagemItens.src = './assets/lib/img/itens.png';
 
 /*---------------------------------------------------------------------*/
 /*-            Craindo Varaiavel para calcuçar frame                   */
@@ -267,7 +273,7 @@ const FASES = [
 /*---------------------------------------------------------------------*/
 /*-      Modo aleatorio: a cada 10 pontos, sorteia desafio e visual    */
 /*---------------------------------------------------------------------*/
-const PONTOS_MODO_ALEATORIO = 50;
+const OBSTACULOS_MODO_ALEATORIO = 50;
 const VELOCIDADE_ALEATORIO = 2.4;
 const MISTURA = FASES.length; //cada obstaculo com um visual diferente
 //As torres nunca se movem com a passagem menor.
@@ -316,15 +322,88 @@ function criaTrechos() {
   }
 
   return {
-    dosPontos(pontos) {
-      if (pontos < PONTOS_MODO_ALEATORIO) {
-        return fixos[Math.min(Math.floor(pontos / 10), fixos.length - 1)];
+    //A fase depende dos obstaculos passados; o ponto extra dos itens nao conta.
+    doObstaculo(numero) {
+      if (numero < OBSTACULOS_MODO_ALEATORIO) {
+        return fixos[Math.min(Math.floor(numero / 10), fixos.length - 1)];
       }
-      const indice = Math.floor((pontos - PONTOS_MODO_ALEATORIO) / 10);
+      const indice = Math.floor((numero - OBSTACULOS_MODO_ALEATORIO) / 10);
       while (sorteados.length <= indice) sorteados.push(sorteiaTrecho());
       return sorteados[indice];
     },
   };
+}
+
+/*---------------------------------------------------------------------*/
+/*-         Itens: valem 1 ponto extra e ficam entre dois canos        */
+/*---------------------------------------------------------------------*/
+const ITEM = {
+  tamanho: 32,
+  recuo: 74, //distancia do centro do item ate o cano seguinte
+  alcance: 13, //metade da area em que a coruja pega o item
+  passosPorQuadro: 9, //velocidade do brilho
+  quadrosDoBrilho: 3,
+};
+
+function criaItem(centroAnterior, par) {
+  //Na altura media entre as duas passagens, com um pequeno desvio.
+  const meioDaPassagem = centro => centro + 400 + 45;
+  const media = (meioDaPassagem(centroAnterior) + meioDaPassagem(par.centro)) / 2;
+  const item = {
+    y: media + (Math.random() - 0.5) * 40,
+    visual: par.visual,
+    passo: 0,
+    pegoNoPasso: null,
+
+    x() {
+      return par.x - ITEM.recuo; //anda junto com o cano
+    },
+
+    encostaNoFlappyBird() {
+      const {x, y, largura, altura} = globais.flappyBird;
+      return x + largura >= item.x() - ITEM.alcance && x <= item.x() + ITEM.alcance
+        && y + altura >= item.y - ITEM.alcance && y <= item.y + ITEM.alcance;
+    },
+
+    atualiza() {
+      item.passo += 1;
+      if (item.pegoNoPasso !== null || !item.encostaNoFlappyBird()) return;
+      item.pegoNoPasso = item.passo;
+      globais.placar.pontuacao += 1;
+      tocaSom(som_ITEM);
+    },
+
+    desenhaQuadro(quadro, y) {
+      const {tamanho} = ITEM;
+      contexto.drawImage(
+        imagemItens,
+        quadro * tamanho, 0, tamanho, tamanho,
+        item.x() - tamanho / 2, y - tamanho / 2, tamanho, tamanho
+      );
+    },
+
+    //Fica na frente da coruja, por isso e desenhado depois dela.
+    desenhaBrilho() {
+      if (item.pegoNoPasso === null) return;
+      const desdeQuePegou = item.passo - item.pegoNoPasso;
+      const quadro = Math.floor(desdeQuePegou / ITEM.passosPorQuadro);
+      if (quadro >= ITEM.quadrosDoBrilho) return;
+      item.desenhaQuadro(FASES.length + quadro, item.y);
+      desenhaTexto('+1', item.x(), item.y - 18 - desdeQuePegou / 2, 28, '#ffc107');
+    },
+
+    desenha() {
+      if (item.pegoNoPasso !== null) return;
+      const y = item.y + Math.sin(item.passo / 15) * 3; //flutuando
+      const luz = contexto.createRadialGradient(item.x(), y, 4, item.x(), y, 25);
+      luz.addColorStop(0, 'rgba(255, 244, 170, 0.95)');
+      luz.addColorStop(1, 'rgba(255, 244, 170, 0)');
+      contexto.fillStyle = luz;
+      contexto.fillRect(item.x() - 25, y - 25, 50, 50);
+      item.desenhaQuadro(item.visual, y);
+    },
+  };
+  return item;
 }
 
 /*---------------------------------------------------------------------*/
@@ -365,7 +444,12 @@ function criaCanos() {
            canoChaoX, canoChaoY,
            canos.largura, canos.altura,
         );
+        if (par.item) par.item.desenha();
        });
+    },
+
+    desenhaBrilhos() {
+      canos.pares.forEach(par => par.item && par.item.desenhaBrilho());
     },
 
     //O cano ja ficou para tras do passaro? (6px de tolerancia)
@@ -389,14 +473,14 @@ function criaCanos() {
 
     pares:[],
     criados: 0,
+    proximoItem: 2 + Math.floor(Math.random() * 4), //numero do obstaculo que tem item antes dele
     
     criaPar(x) {
-      const trecho = canos.trechos.dosPontos(canos.criados);
+      const trecho = canos.trechos.doObstaculo(canos.criados);
       const {espaco, balanco} = trecho;
       //A altura e sorteada; quem balanca tem folga para nao sair da area do jogo.
       const centro = -150 - balanco - Math.random() * (150 - 2 * balanco);
-      canos.criados += 1;
-      return {
+      const par = {
         x,
         y: centro,
         centro,
@@ -405,6 +489,13 @@ function criaCanos() {
         passo: Math.floor(Math.random() * PASSOS_DO_BALANCO), //ponto inicial do balanco
         visual: trecho.visual === MISTURA ? sorteia([...FASES.keys()]) : trecho.visual,
       };
+      const anterior = canos.pares[canos.pares.length - 1];
+      if (anterior && canos.criados >= canos.proximoItem) {
+        par.item = criaItem(anterior.centro, par);
+        canos.proximoItem = canos.criados + 4 + Math.floor(Math.random() * 3); //um a cada 5, em media
+      }
+      canos.criados += 1;
+      return par;
     },
 
     move(par) {
@@ -415,7 +506,7 @@ function criaCanos() {
 
     atualiza() {
       //A velocidade muda aos poucos, para a fase nova nao comecar com um tranco.
-      const alvo = canos.trechos.dosPontos(globais.placar.pontuacao).velocidade;
+      const alvo = canos.trechos.doObstaculo(globais.placar.passados).velocidade;
       const diferenca = alvo - canos.velocidade;
       canos.velocidade += Math.max(-0.002, Math.min(0.002, diferenca));
 
@@ -423,12 +514,14 @@ function criaCanos() {
       const ultimo = canos.pares[canos.pares.length - 1];
       if (!ultimo) {
         canos.pares.push(canos.criaPar(LARGURA));
-      } else if (ultimo.x + canos.distancia <= LARGURA) {
+      } else if (ultimo.x <= LARGURA) {
+        //Nasce um cano antes de aparecer, para o item ja entrar na tela pronto.
         canos.pares.push(canos.criaPar(ultimo.x + canos.distancia));
       }
 
       for (const par of canos.pares) {
         canos.move(par);
+        if (par.item) par.item.atualiza();
         if (canos.temColisaoComOFlappyBird(par)){
           console.log('Tem colisao com o cano!');
           tocaSom(som_HIT);
@@ -439,10 +532,11 @@ function criaCanos() {
         if (!par.pontuado && canos.passouDoFlappyBird(par)){
           par.pontuado = true;
           globais.placar.pontuacao += 1;
+          globais.placar.passados += 1;
           tocaSom(som_PONTO);
           //Comecou um trecho novo: mostra o nome dele por 2 segundos.
-          const pontos = globais.placar.pontuacao;
-          if (canos.trechos.dosPontos(pontos) !== canos.trechos.dosPontos(pontos - 1)) {
+          const {passados} = globais.placar;
+          if (canos.trechos.doObstaculo(passados) !== canos.trechos.doObstaculo(passados - 1)) {
             globais.placar.avisoAte = frames + 120;
           }
         }
@@ -461,11 +555,12 @@ return canos;
 function criaPlacar() {
   const placar = {
     pontuacao: 0,
+    passados: 0, //obstaculos passados, sem os pontos extras dos itens
     avisoAte: 0,
     desenha() {
       desenhaTexto(`${placar.pontuacao}`, LARGURA / 2, 50, 48, 'white');
       if (frames < placar.avisoAte) {
-        const {aviso} = globais.canos.trechos.dosPontos(placar.pontuacao);
+        const {aviso} = globais.canos.trechos.doObstaculo(placar.passados);
         const tamanho = aviso.length > 21 ? 27 : 32; //os avisos longos precisam caber
         desenhaTexto(aviso, LARGURA / 2, 468, tamanho, '#ffc107');
       }
@@ -777,6 +872,7 @@ Telas.JOGO = {
     globais.canos.desenha();
     globais.chao.desenha();/*Desenhado o Chao*/
     globais.flappyBird.desenha(); /*Desenhado o Passaro*/
+    globais.canos.desenhaBrilhos();
     globais.placar.desenha();
   },
   desenha() {
