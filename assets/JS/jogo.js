@@ -251,14 +251,74 @@ function criaFlappyBird() {
 const TORRES_Y = 48; //linha das torres na imagem
 const FASES = [
   //quadros: posicao X da torre do chao na imagem; a do ceu fica 56px depois.
-  {nome: 'Biblioteca', quadros: [0]},
-  {nome: 'Cartuchos', quadros: [112]},
-  {nome: 'Servidores', quadros: [224, 336]}, //LEDs piscando
-  {nome: 'Masmorra', quadros: [448, 560]}, //chama das tochas
+  //velocidade: pixels por passo. espaco: abertura entre as torres.
+  {nome: 'Biblioteca', quadros: [0], velocidade: 2, espaco: 90},
+  {nome: 'Cartuchos', quadros: [112], velocidade: 2.2, espaco: 90},
+  {nome: 'Servidores', quadros: [224, 336], velocidade: 2.4, espaco: 84}, //LEDs piscando
+  {nome: 'Masmorra', quadros: [448, 560], velocidade: 2.6, espaco: 80}, //chama das tochas
 ];
 
-function faseDosPontos(pontos) {
-  return Math.min(Math.floor(pontos / 10), FASES.length - 1);
+/*---------------------------------------------------------------------*/
+/*-      Modo aleatorio: a cada 10 pontos, sorteia desafio e visual    */
+/*---------------------------------------------------------------------*/
+const PONTOS_MODO_ALEATORIO = 50;
+const VELOCIDADE_ALEATORIO = 2.4;
+const MISTURA = FASES.length; //cada obstaculo com um visual diferente
+//As torres nunca se movem com a passagem menor.
+const DESAFIOS = [
+  {nome: 'torres móveis', espaco: 90, balanco: 22}, //sobe e desce 22px
+  {nome: 'passagem menor', espaco: 80, balanco: 0},
+];
+const PASSOS_DO_BALANCO = 180; //uma subida e descida completa em 3 segundos
+
+function sorteia(opcoes) {
+  return opcoes[Math.floor(Math.random() * opcoes.length)];
+}
+
+//Um trecho e um pedaco da partida com a mesma dificuldade.
+//Cada partida tem os seus, porque os do modo aleatorio sao sorteados.
+function criaTrechos() {
+  const fixos = FASES.map((fase, visual) => ({
+    aviso: `Fase ${visual + 1}: ${fase.nome}`,
+    visual,
+    velocidade: fase.velocidade,
+    espaco: fase.espaco,
+    balanco: 0,
+  }));
+  const sorteados = [];
+
+  function sorteiaTrecho() {
+    const [penultimo, ultimo] = [undefined, undefined, ...sorteados].slice(-2);
+    let desafio = DESAFIOS[0]; //o modo sempre comeca com as torres moveis
+    if (ultimo) {
+      //O mesmo desafio sai no maximo duas vezes seguidas.
+      const repetiu = penultimo && penultimo.desafio === ultimo.desafio;
+      desafio = sorteia(DESAFIOS.filter(d => !repetiu || d !== ultimo.desafio));
+    }
+    //O visual nunca repete o do trecho anterior (antes do modo vem a Masmorra).
+    const visualAnterior = ultimo ? ultimo.visual : FASES.length - 1;
+    const visual = sorteia([...FASES.keys(), MISTURA].filter(v => v !== visualAnterior));
+    const nome = visual === MISTURA ? 'Mistura' : FASES[visual].nome;
+    return {
+      aviso: `${nome}: ${desafio.nome}`,
+      desafio,
+      visual,
+      velocidade: VELOCIDADE_ALEATORIO,
+      espaco: desafio.espaco,
+      balanco: desafio.balanco,
+    };
+  }
+
+  return {
+    dosPontos(pontos) {
+      if (pontos < PONTOS_MODO_ALEATORIO) {
+        return fixos[Math.min(Math.floor(pontos / 10), fixos.length - 1)];
+      }
+      const indice = Math.floor((pontos - PONTOS_MODO_ALEATORIO) / 10);
+      while (sorteados.length <= indice) sorteados.push(sorteiaTrecho());
+      return sorteados[indice];
+    },
+  };
 }
 
 /*---------------------------------------------------------------------*/
@@ -268,10 +328,12 @@ function criaCanos() {
   const canos = {
       largura: 52,
       altura: 400,
-     espaco: 90, //abertura entre o cano do ceu e o do chao
+     distancia: 200, //do inicio de um cano ao inicio do proximo
+     velocidade: FASES[0].velocidade,
+     trechos: criaTrechos(),
      desenha(){
        canos.pares.forEach(function(par){
-        const fase = FASES[par.fase];
+        const fase = FASES[par.visual];
         const quadro = Math.floor(frames / 15) % fase.quadros.length;
         const spriteX = fase.quadros[quadro];
         const yRandom = par.y;
@@ -289,7 +351,7 @@ function criaCanos() {
 
          //Desenho Cano Chao
         const canoChaoX = par.x;
-        const canoChaoY = canos.altura + canos.espaco + yRandom;
+        const canoChaoY = canos.altura + par.espaco + yRandom;
         contexto.drawImage(
            sprites,
            spriteX, TORRES_Y, //torre do chao
@@ -313,7 +375,7 @@ function criaCanos() {
       }
 
       const fimDoCanoCeu = par.y + canos.altura;
-      const inicioDoCanoChao = fimDoCanoCeu + canos.espaco;
+      const inicioDoCanoChao = fimDoCanoCeu + par.espaco;
       const bateuACabeca = flappyBird.y <= fimDoCanoCeu - 5;
       const bateuOPe = flappyBird.y + flappyBird.altura >= inicioDoCanoChao + 5;
       return bateuACabeca || bateuOPe;
@@ -322,22 +384,45 @@ function criaCanos() {
     pares:[],
     criados: 0,
     
+    criaPar(x) {
+      const trecho = canos.trechos.dosPontos(canos.criados);
+      const {espaco, balanco} = trecho;
+      //A altura e sorteada; quem balanca tem folga para nao sair da area do jogo.
+      const centro = -150 - balanco - Math.random() * (150 - 2 * balanco);
+      canos.criados += 1;
+      return {
+        x,
+        y: centro,
+        centro,
+        espaco,
+        balanco,
+        passo: Math.floor(Math.random() * PASSOS_DO_BALANCO), //ponto inicial do balanco
+        visual: trecho.visual === MISTURA ? sorteia([...FASES.keys()]) : trecho.visual,
+      };
+    },
+
+    move(par) {
+      par.x -= canos.velocidade;
+      par.passo += 1;
+      par.y = par.centro + par.balanco * Math.sin(par.passo / PASSOS_DO_BALANCO * Math.PI * 2);
+    },
+
     atualiza() {
-      const passou100Frames = frames % 100 === 0;
-      if (passou100Frames){
-        //console.log('Desenha canos!');
-        //Deixando a variacao dos canos aleatorio.
-        canos.pares.push({
-          //Iniclizando o cano no inico da tela
-          x: LARGURA,
-          y: -150 * (Math.random() + 1),
-          fase: faseDosPontos(canos.criados),
-        });
-        canos.criados += 1;
+      //A velocidade muda aos poucos, para a fase nova nao comecar com um tranco.
+      const alvo = canos.trechos.dosPontos(globais.placar.pontuacao).velocidade;
+      const diferenca = alvo - canos.velocidade;
+      canos.velocidade += Math.max(-0.002, Math.min(0.002, diferenca));
+
+      //Os canos nascem pela distancia, entao ela e igual em qualquer velocidade.
+      const ultimo = canos.pares[canos.pares.length - 1];
+      if (!ultimo) {
+        canos.pares.push(canos.criaPar(LARGURA));
+      } else if (ultimo.x + canos.distancia <= LARGURA) {
+        canos.pares.push(canos.criaPar(ultimo.x + canos.distancia));
       }
 
       for (const par of canos.pares) {
-        par.x = par.x - 2;
+        canos.move(par);
         if (canos.temColisaoComOFlappyBird(par)){
           console.log('Tem colisao com o cano!');
           tocaSom(som_HIT);
@@ -349,9 +434,9 @@ function criaCanos() {
           par.pontuado = true;
           globais.placar.pontuacao += 1;
           tocaSom(som_PONTO);
-          //Comecou uma fase nova: mostra o nome dela por 2 segundos.
+          //Comecou um trecho novo: mostra o nome dele por 2 segundos.
           const pontos = globais.placar.pontuacao;
-          if (faseDosPontos(pontos) !== faseDosPontos(pontos - 1)) {
+          if (canos.trechos.dosPontos(pontos) !== canos.trechos.dosPontos(pontos - 1)) {
             globais.placar.avisoAte = frames + 120;
           }
         }
@@ -374,8 +459,9 @@ function criaPlacar() {
     desenha() {
       desenhaTexto(`${placar.pontuacao}`, LARGURA / 2, 50, 48, 'white');
       if (frames < placar.avisoAte) {
-        const fase = faseDosPontos(placar.pontuacao);
-        desenhaTexto(`Fase ${fase + 1}: ${FASES[fase].nome}`, LARGURA / 2, 468, 32, '#ffc107');
+        const {aviso} = globais.canos.trechos.dosPontos(placar.pontuacao);
+        const tamanho = aviso.length > 21 ? 27 : 32; //os avisos longos precisam caber
+        desenhaTexto(aviso, LARGURA / 2, 468, tamanho, '#ffc107');
       }
     },
   }
