@@ -84,6 +84,9 @@ cenario.src = './assets/lib/img/cenario.jpg';
 const imagemItens = new Image();
 imagemItens.src = './assets/lib/img/itens.png';
 
+const imagemMedalhas = new Image();
+imagemMedalhas.src = './assets/lib/img/medalhas.png';
+
 /*---------------------------------------------------------------------*/
 /*-            Craindo Varaiavel para calcuçar frame                   */
 /*---------------------------------------------------------------------*/
@@ -583,16 +586,16 @@ const mensagemMedalha = {
       const faltam = proxima.minimo - pontos;
       return `${faltam === 1 ? 'Falta' : 'Faltam'} ${faltam} para ${proxima.nome}`;
     },
-    w: 44,
-    h: 44,
-    x: 74, //posicao no canvas eixo X
-    y: 136,//posicao no canvas eixo y
+    x: 96, //centro da medalha no canvas
+    y: 158,
+    tamanho: 128 / ESCALA, //cada pixel da imagem vira um pixel do canvas
     medalha: [
-      {minimo: 60, nome: 'o diamante', sX: 404, sY: 0},//diamante
-      {minimo: 40, nome: 'a platina', sX: 356, sY: 0},//platina
-      {minimo: 30, nome: 'o ouro', sX: 308, sY: 0},//ouro
-      {minimo: 20, nome: 'a prata', sX: 260, sY: 0},//prata
-      {minimo: 10, nome: 'o bronze', sX: 212, sY: 0}//bronze
+      //quadro: posicao da medalha na imagem, em blocos de 128x128
+      {minimo: 60, nome: 'o diamante', quadro: 4},
+      {minimo: 40, nome: 'a platina', quadro: 3},
+      {minimo: 30, nome: 'o ouro', quadro: 2},
+      {minimo: 20, nome: 'a prata', quadro: 1},
+      {minimo: 10, nome: 'o bronze', quadro: 0},
     ],
 
     desenha() {
@@ -600,13 +603,11 @@ const mensagemMedalha = {
         medalha => globais.placar.pontuacao >= medalha.minimo
       );
       if (!conquistada) return; //menos de 10 pontos nao ganha medalha
-      const {sX, sY} = conquistada;
-      contexto.drawImage (
-        sprites,
-        sX, sY,
-        mensagemMedalha.w, mensagemMedalha.h,
-        mensagemMedalha.x, mensagemMedalha.y,
-        mensagemMedalha.w, mensagemMedalha.h
+      const {x, y, tamanho} = mensagemMedalha;
+      contexto.drawImage(
+        imagemMedalhas,
+        conquistada.quadro * 128, 0, 128, 128,
+        x - tamanho / 2, y - tamanho / 2, tamanho, tamanho
       );
       
     },
