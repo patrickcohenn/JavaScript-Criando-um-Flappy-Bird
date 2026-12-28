@@ -213,6 +213,7 @@ function criaFlappyBird() {
     pulo: 4.8,
     gravidade: 0.19,//Gravidade do jogo (Faz o passaro cair)
     velocidade: 0,
+    bateuEm: null, //passo da batida
 
 
     pula() {
@@ -227,7 +228,7 @@ function criaFlappyBird() {
       if(fazColisao(flappyBird, globais.chao)) {
         console.log("colisao");
         tocaSom(som_HIT);
-        mudarParaTela(Telas.GAMER_OVER);
+        mudarParaTela(Telas.QUEDA);
         return;
       }
       flappyBird.velocidade = flappyBird.velocidade + flappyBird.gravidade; // Fazendo o passaro cair cada vez mais rapido.
@@ -244,8 +245,8 @@ function criaFlappyBird() {
     poseAtual() {
       const {sequenciaDaBatida, passosPorQuadro} = POSES;
       const ultimoQuadro = 3;
-      if (telaAtiva === Telas.GAMER_OVER) {
-        const passou = Math.floor((frames - Telas.GAMER_OVER.inicio) / passosPorQuadro);
+      if (flappyBird.bateuEm !== null) {
+        const passou = Math.floor((frames - flappyBird.bateuEm) / passosPorQuadro);
         const indice = Math.min(passou, sequenciaDaBatida.length - 1);
         return {pose: POSES.bateu, quadro: sequenciaDaBatida[indice]};
       }
@@ -574,7 +575,7 @@ function criaCanos() {
         if (canos.temColisaoComOFlappyBird(par)){
           console.log('Tem colisao com o cano!');
           tocaSom(som_HIT);
-          mudarParaTela(Telas.GAMER_OVER);
+          mudarParaTela(Telas.QUEDA);
           return;
         }
         //Pontua uma unica vez, quando o passaro termina de passar pelo cano.
@@ -1018,6 +1019,51 @@ window.addEventListener("blur", pausaSozinho);
 document.addEventListener("visibilitychange", function() {
   if (document.hidden) pausaSozinho();
 });
+
+/*---------------------------------------------------------------------*/
+/*-       Queda: a coruja cai tonta ate o chao antes do Fim de jogo    */
+/*---------------------------------------------------------------------*/
+Telas.QUEDA = {
+  tranco: 2.5, //pulinho para cima ao bater na torre
+  gravidade: 0.3, //um pouco maior que a do voo, para nao demorar
+  esperaNoChao: 25, //passos parada no chao
+
+  inicializa() {
+    const flappyBird = globais.flappyBird;
+    flappyBird.bateuEm = frames;
+    flappyBird.velocidade = -Telas.QUEDA.tranco;
+    Telas.QUEDA.noChao = 0;
+    //Quem bateu direto no chao nao cai de novo.
+    if (flappyBird.y >= Telas.QUEDA.alturaDoChao()) Telas.QUEDA.pousa();
+  },
+  alturaDoChao() {
+    return globais.chao.y - globais.flappyBird.altura;
+  },
+  pousa() {
+    globais.flappyBird.y = Telas.QUEDA.alturaDoChao();
+    globais.flappyBird.velocidade = 0;
+    Telas.QUEDA.noChao = 1;
+  },
+  desenha() {
+    Telas.JOGO.desenhaCena();
+  },
+  click() {}, //os toques nao pulam mais
+  atualiza() {
+    //So a coruja se move: o cenario e as torres param na batida.
+    const flappyBird = globais.flappyBird;
+    if (Telas.QUEDA.noChao > 0) {
+      Telas.QUEDA.noChao += 1;
+      if (Telas.QUEDA.noChao > Telas.QUEDA.esperaNoChao) mudarParaTela(Telas.GAMER_OVER);
+      return;
+    }
+    flappyBird.velocidade += Telas.QUEDA.gravidade;
+    flappyBird.y += flappyBird.velocidade;
+    if (flappyBird.y >= Telas.QUEDA.alturaDoChao()) {
+      tocaSom(som_CAIU);
+      Telas.QUEDA.pousa();
+    }
+  }
+};
 
 /*---------------------------------------------------------------------*/
 /*-                       Tela de Gamer Over                           */
