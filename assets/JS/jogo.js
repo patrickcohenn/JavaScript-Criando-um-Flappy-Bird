@@ -37,6 +37,12 @@ function salvaDado(chave, valor) {
 let recorde = Number(leDado('voanerd-recorde')) || 0;
 let somLigado = leDado('voanerd-som') !== 'desligado';
 
+function salvaRecorde() {
+  if (globais.placar.pontuacao <= recorde) return;
+  recorde = globais.placar.pontuacao;
+  salvaDado('voanerd-recorde', recorde);
+}
+
 function alternaSom() {
   somLigado = !somLigado;
   salvaDado('voanerd-som', somLigado ? 'ligado' : 'desligado');
@@ -487,6 +493,7 @@ const mensagemMedalha = {
     x: 74, //posicao no canvas eixo X
     y: 136,//posicao no canvas eixo y
     medalha: [
+      {minimo: 60, nome: 'o diamante', sX: 404, sY: 0},//diamante
       {minimo: 40, nome: 'a platina', sX: 356, sY: 0},//platina
       {minimo: 30, nome: 'o ouro', sX: 308, sY: 0},//ouro
       {minimo: 20, nome: 'a prata', sX: 260, sY: 0},//prata
@@ -758,13 +765,27 @@ Telas.JOGO = {
     globais.placar = criaPlacar();
   },
   
-  desenha() {
-    
+  botoes: [
+    criaBotao({
+      x: 280, y: 8, w: 32, h: 32, cor: '#2a65a5',
+      texto: () => 'II',
+      acao: () => mudarParaTela(Telas.PAUSA),
+    }),
+  ],
+  desenhaCena() {
     planoDeFundo.desenha(); /*Desenhado o plano de fundo*/
     globais.canos.desenha();
     globais.chao.desenha();/*Desenhado o Chao*/
     globais.flappyBird.desenha(); /*Desenhado o Passaro*/
     globais.placar.desenha();
+  },
+  desenha() {
+    Telas.JOGO.desenhaCena();
+    Telas.JOGO.botoes.forEach(botao => botao.desenha());
+  },
+  teclas: {
+    KeyP: () => mudarParaTela(Telas.PAUSA),
+    Escape: () => mudarParaTela(Telas.PAUSA),
   },
   /*movimento de pular do Bird*/
   click(){
@@ -781,15 +802,87 @@ Telas.JOGO = {
 };
 
 /*---------------------------------------------------------------------*/
+/*-                         Tela de Pausa                              */
+/*---------------------------------------------------------------------*/
+Telas.PAUSA = {
+  botoes: [
+    criaBotao({
+      x: 80, y: 215, w: 160, h: 44, cor: '#e8364f',
+      texto: () => 'CONTINUAR',
+      acao: () => mudarParaTela(Telas.CONTAGEM),
+    }),
+    criaBotao({
+      x: 100, y: 269, w: 120, h: 34, cor: '#2a65a5',
+      texto: () => 'MENU',
+      acao: () => {
+        salvaRecorde(); //sair no meio da partida nao perde o recorde
+        mudarParaTela(Telas.MENU);
+      },
+    }),
+  ],
+  desenha() {
+    Telas.JOGO.desenhaCena();
+    contexto.fillStyle = 'rgba(28, 23, 64, 0.55)';
+    contexto.fillRect(0, 0, LARGURA, ALTURA);
+    desenhaTexto('Pausa', LARGURA / 2, 170, 64, '#ffc107');
+    Telas.PAUSA.botoes.forEach(botao => botao.desenha());
+  },
+  tecla() {
+    mudarParaTela(Telas.CONTAGEM);
+  },
+  teclas: {
+    KeyP: () => mudarParaTela(Telas.CONTAGEM),
+    Escape: () => mudarParaTela(Telas.CONTAGEM),
+  },
+  atualiza() {
+    globais.placar.avisoAte += 1; //o aviso da fase espera a partida voltar
+  }
+};
+
+/*---------------------------------------------------------------------*/
+/*-          Contagem 3, 2, 1 antes de a partida voltar                */
+/*---------------------------------------------------------------------*/
+const PASSOS_POR_NUMERO = 36; //0,6 segundo
+Telas.CONTAGEM = {
+  inicializa() {
+    Telas.CONTAGEM.restante = PASSOS_POR_NUMERO * 3;
+  },
+  desenha() {
+    Telas.JOGO.desenhaCena();
+    const numero = Math.ceil(Telas.CONTAGEM.restante / PASSOS_POR_NUMERO);
+    desenhaTexto(`${Math.max(1, numero)}`, LARGURA / 2, 200, 110, '#ffc107');
+  },
+  click() {}, //so volta quando a contagem acabar
+  teclas: {
+    KeyP: () => mudarParaTela(Telas.PAUSA),
+    Escape: () => mudarParaTela(Telas.PAUSA),
+  },
+  atualiza() {
+    globais.placar.avisoAte += 1;
+    Telas.CONTAGEM.restante -= 1;
+    //Sem mudarParaTela, que comecaria uma partida nova e zeraria os pontos.
+    if (Telas.CONTAGEM.restante <= 0) telaAtiva = Telas.JOGO;
+  }
+};
+
+//Pausa sozinho ao trocar de aba ou de janela.
+function pausaSozinho() {
+  if (telaAtiva === Telas.JOGO || telaAtiva === Telas.CONTAGEM) {
+    mudarParaTela(Telas.PAUSA);
+  }
+}
+window.addEventListener("blur", pausaSozinho);
+document.addEventListener("visibilitychange", function() {
+  if (document.hidden) pausaSozinho();
+});
+
+/*---------------------------------------------------------------------*/
 /*-                       Tela de Gamer Over                           */
 /*---------------------------------------------------------------------*/
 Telas.GAMER_OVER = {
   inicializa() {
     Telas.GAMER_OVER.inicio = frames;
-    if (globais.placar.pontuacao > recorde) {
-      recorde = globais.placar.pontuacao;
-      salvaDado('voanerd-recorde', recorde);
-    }
+    salvaRecorde();
   },
   botoes: [
     criaBotao({
@@ -877,11 +970,11 @@ function botaoNoPonto(evento) {
 }
 
 window.addEventListener("click", function(evento) {
-  //Telas com botoes so respondem nos botoes; nas outras vale a pagina toda.
-  if (telaAtiva.botoes) {
-    const botao = botaoNoPonto(evento);
-    if (botao) botao.acao();
-  } else {
+  //O botao vem primeiro; fora dele, so algumas telas respondem ao clique.
+  const botao = botaoNoPonto(evento);
+  if (botao) {
+    botao.acao();
+  } else if (telaAtiva.click) {
     telaAtiva.click();
   }
 });
@@ -892,6 +985,7 @@ window.addEventListener("mousemove", function(evento) {
 
 /*--------------------------------------------------------------------
         Teclado: Espaco, seta para cima ou Enter jogam; M liga o som.
+        P ou Esc pausam a partida.
         Nas configuracoes, setas para os lados mudam o volume e Esc volta.
 --------------------------------------------------------------------*/
 window.addEventListener("keydown", function(evento) {
@@ -903,6 +997,8 @@ window.addEventListener("keydown", function(evento) {
   const teclaDaTela = telaAtiva.teclas && telaAtiva.teclas[evento.code];
   if (teclaDaTela) {
     evento.preventDefault();
+    //Segurar a tecla so vale para as setas do volume.
+    if (evento.repeat && !evento.code.startsWith('Arrow')) return;
     teclaDaTela();
     return;
   }
