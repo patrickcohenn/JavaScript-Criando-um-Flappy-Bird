@@ -13,6 +13,8 @@ A dificuldade sobe a cada fase:
 
 No modo aleatório, o visual pode ser o de qualquer fase ou uma mistura de todas.
 
+O céu acompanha as fases: dia, tarde, anoitecer e noite. No modo aleatório, muda a cada trecho e pode ter também amanhecer, tempestade ou aurora.
+
 Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendrive e poção) que valem 1 ponto extra e não adiantam as fases.
 
 **Medalhas:** bronze (10 pontos), prata (20), ouro (30), platina (40) e diamante (60).

@@ -114,6 +114,157 @@ contexto.scale(ESCALA, ESCALA);
 contexto.imageSmoothingEnabled = false; //pixel art sem borrar
 
 /*---------------------------------------------------------------------*/
+/*-            Ceu: a cor do cenario muda a cada trecho                */
+/*---------------------------------------------------------------------*/
+//multiplica: escurece o fundo com esta cor. veu: cor por cima, com transparencia.
+//Cada um tem a cor do alto e a de baixo. estrelas: de 0 (sem) a 1.
+const CLIMAS = {
+  dia: {
+    multiplica: [[255, 255, 255], [255, 255, 255]],
+    veu: [[255, 190, 120, 0], [255, 190, 120, 0]], estrelas: 0,
+  },
+  tarde: {
+    multiplica: [[255, 200, 175], [255, 220, 185]],
+    veu: [[255, 120, 60, 0.6], [255, 185, 90, 0.22]], estrelas: 0,
+  },
+  anoitecer: {
+    multiplica: [[165, 135, 215], [235, 165, 200]],
+    veu: [[80, 45, 150, 0.45], [255, 110, 140, 0.25]], estrelas: 0.45,
+  },
+  noite: {
+    multiplica: [[75, 90, 165], [105, 120, 190]],
+    veu: [[15, 18, 70, 0.4], [30, 40, 110, 0.2]], estrelas: 1,
+  },
+  //Estes so aparecem no modo aleatorio.
+  amanhecer: {
+    multiplica: [[255, 225, 240], [255, 235, 215]],
+    veu: [[255, 150, 190, 0.45], [255, 225, 130, 0.25]], estrelas: 0,
+  },
+  tempestade: {
+    multiplica: [[135, 145, 165], [165, 175, 185]],
+    veu: [[60, 70, 95, 0.4], [110, 120, 140, 0.2]], estrelas: 0,
+  },
+  aurora: {
+    multiplica: [[80, 120, 165], [100, 140, 170]],
+    veu: [[40, 220, 160, 0.38], [60, 30, 120, 0.25]], estrelas: 1,
+  },
+};
+
+//Posicoes no cenario onde so ha ceu azul, para nao cair estrela em nuvem.
+const ESTRELAS = [
+  [6, 90], [7, 9], [23, 42], [30, 68], [48, 90], [49, 27], [72, 72], [76, 15], [85, 43],
+  [105, 70], [111, 12], [129, 39], [157, 32], [202, 29], [239, 45], [292, 21], [309, 69], [318, 19],
+  [337, 79], [339, 49], [364, 56], [374, 9], [385, 44], [399, 69], [421, 50], [427, 77], [464, 14],
+  [468, 67], [474, 37], [502, 30], [503, 93], [523, 72], [541, 40], [568, 22], [585, 52], [601, 12],
+  [635, 24], [640, 54], [700, 59], [702, 86], [708, 15], [723, 40], [728, 102], [742, 78], [751, 6],
+  [752, 48], [766, 94], [789, 54], [795, 18], [810, 84], [829, 46], [853, 54], [906, 46], [910, 10],
+  [938, 8], [953, 73], [957, 25], [974, 59], [976, 93], [995, 73], [1012, 9], [1015, 89], [1021, 60],
+  [1027, 35], [1044, 52], [1045, 19], [1061, 72], [1073, 51], [1118, 38], [1119, 70], [1125, 15], [1143, 74],
+  [1155, 9], [1168, 63], [1179, 27], [1220, 75], [1222, 26], [1241, 11], [1247, 44], [1303, 14], [1331, 9],
+  [1344, 33], [1366, 21], [1367, 47], [1378, 74], [1396, 29], [1415, 66], [1439, 23], [1458, 52], [1461, 99],
+];
+
+const ceu = {
+  passosDaTransicao: 120, //2 segundos
+  origem: CLIMAS.dia,
+  alvo: CLIMAS.dia,
+  passo: 120,
+  prontos: new Map(), //fundo ja pintado de cada clima em uso
+
+  //De 0 (ainda o clima anterior) a 1 (clima novo completo).
+  parte() {
+    return ceu.passo / ceu.passosDaTransicao;
+  },
+
+  atualiza() {
+    //Fora da partida e sempre dia.
+    const clima = telaAtiva === Telas.JOGO
+      ? globais.canos.trechos.doObstaculo(globais.placar.passados).clima
+      : CLIMAS.dia;
+    if (clima !== ceu.alvo) {
+      ceu.origem = ceu.alvo;
+      ceu.alvo = clima;
+      ceu.passo = 0;
+    }
+    if (ceu.passo < ceu.passosDaTransicao) ceu.passo += 1;
+  },
+
+  //Pintar e lento, entao cada clima e pintado uma vez e depois so copiado.
+  fundoPintado(clima) {
+    if (clima === CLIMAS.dia) return cenario;
+    if (ceu.prontos.has(clima)) return ceu.prontos.get(clima);
+    //Guarda so os dois climas em uso, para nao encher a memoria.
+    for (const guardado of ceu.prontos.keys()) {
+      if (guardado !== ceu.origem && guardado !== ceu.alvo) ceu.prontos.delete(guardado);
+    }
+    const tela = document.createElement('canvas');
+    tela.width = cenario.naturalWidth;
+    tela.height = cenario.naturalHeight;
+    const pincel = tela.getContext('2d');
+    pincel.drawImage(cenario, 0, 0);
+    const pinta = (operacao, cores) => {
+      const degrade = pincel.createLinearGradient(0, 0, 0, tela.height);
+      cores.forEach((cor, i) => {
+        const [r, g, b, transparencia = 1] = cor;
+        degrade.addColorStop(i, `rgba(${r}, ${g}, ${b}, ${transparencia})`);
+      });
+      pincel.globalCompositeOperation = operacao;
+      pincel.fillStyle = degrade;
+      pincel.fillRect(0, 0, tela.width, tela.height);
+    };
+    pinta('multiply', clima.multiplica);
+    pinta('source-over', clima.veu);
+    ceu.prontos.set(clima, tela);
+    return tela;
+  },
+
+  desenha(x, largura, altura) {
+    const copia = clima => {
+      const fundo = ceu.fundoPintado(clima);
+      contexto.drawImage(fundo, x, 0, largura, altura);
+      //A segunda copia so e necessaria quando a primeira esta acabando.
+      if (x + largura < LARGURA) contexto.drawImage(fundo, x + largura, 0, largura, altura);
+    };
+    const parte = ceu.parte();
+    if (parte < 1) copia(ceu.origem);
+    contexto.globalAlpha = parte;
+    copia(ceu.alvo);
+    contexto.globalAlpha = 1;
+    ceu.desenhaEstrelas(x, largura);
+  },
+
+  desenhaEstrelas(xDoFundo, largura) {
+    const {origem, alvo} = ceu;
+    const forca = origem.estrelas + (alvo.estrelas - origem.estrelas) * ceu.parte();
+    if (forca <= 0) return;
+    contexto.fillStyle = '#fff7d6';
+    ESTRELAS.forEach(([xEstrela, y], i) => {
+      //O fundo se repete, entao a estrela pode estar na segunda copia.
+      const x = (xEstrela + xDoFundo + largura) % largura;
+      if (x > LARGURA) return;
+      contexto.globalAlpha = forca * (0.7 + 0.3 * Math.sin(frames / 25 + i * 2)); //piscando
+      const lado = i % 3 === 0 ? 3 : 2;
+      contexto.fillRect(Math.round(x * ESCALA) / ESCALA, y, lado, lado);
+    });
+    contexto.globalAlpha = 1;
+  },
+
+  //O chao recebe so parte da cor, para continuar facil de ver.
+  desenhaNoChao(y) {
+    const [de, para] = [ceu.origem, ceu.alvo].map(clima => clima.multiplica[1]);
+    const cor = de.map((valor, i) => {
+      const atual = valor + (para[i] - valor) * ceu.parte();
+      return Math.round(255 - (255 - atual) * 0.6);
+    });
+    if (cor.every(valor => valor === 255)) return; //de dia nao muda nada
+    contexto.globalCompositeOperation = 'multiply';
+    contexto.fillStyle = `rgb(${cor.join(', ')})`;
+    contexto.fillRect(0, y, LARGURA, ALTURA - y);
+    contexto.globalCompositeOperation = 'source-over';
+  },
+};
+
+/*---------------------------------------------------------------------*/
 /*-                           Background                               */
 /*-                         Criando Fundo                              */
 /*---------------------------------------------------------------------*/
@@ -124,6 +275,7 @@ const planoDeFundo = {
   altura: 368,
   atualiza() {
     planoDeFundo.x = (planoDeFundo.x - planoDeFundo.velocidade) % planoDeFundo.largura;
+    ceu.atualiza();
   },
   desenha() {
     contexto.fillStyle = '#58b7e5';
@@ -134,8 +286,7 @@ const planoDeFundo = {
     const {largura, altura} = planoDeFundo;
     const x = Math.floor(planoDeFundo.x * ESCALA) / ESCALA;
     contexto.imageSmoothingEnabled = true;
-    contexto.drawImage(cenario, x, 0, largura, altura);
-    contexto.drawImage(cenario, x + largura, 0, largura, altura);
+    ceu.desenha(x, largura, altura);
     contexto.imageSmoothingEnabled = false;
   }
 }
@@ -176,6 +327,7 @@ function criaChao() {
         (chao.x+chao.largura), chao.y,
         chao.largura, chao.altura
       );
+      ceu.desenhaNoChao(chao.y);
     }
   }
   return chao;
@@ -314,10 +466,10 @@ const TORRES_Y = 48; //linha das torres na imagem
 const FASES = [
   //quadros: posicao X da torre do chao na imagem; a do ceu fica 56px depois.
   //velocidade: pixels por passo. espaco: abertura entre as torres.
-  {nome: 'Biblioteca', quadros: [0], velocidade: 2, espaco: 90},
-  {nome: 'Cartuchos', quadros: [112], velocidade: 2.2, espaco: 90},
-  {nome: 'Servidores', quadros: [224, 336], velocidade: 2.4, espaco: 84}, //LEDs piscando
-  {nome: 'Masmorra', quadros: [448, 560], velocidade: 2.6, espaco: 80}, //chama das tochas
+  {nome: 'Biblioteca', quadros: [0], velocidade: 2, espaco: 90, clima: CLIMAS.dia},
+  {nome: 'Cartuchos', quadros: [112], velocidade: 2.2, espaco: 90, clima: CLIMAS.tarde},
+  {nome: 'Servidores', quadros: [224, 336], velocidade: 2.4, espaco: 84, clima: CLIMAS.anoitecer}, //LEDs piscando
+  {nome: 'Masmorra', quadros: [448, 560], velocidade: 2.6, espaco: 80, clima: CLIMAS.noite}, //chama das tochas
 ];
 
 /*---------------------------------------------------------------------*/
@@ -346,6 +498,7 @@ function criaTrechos() {
     velocidade: fase.velocidade,
     espaco: fase.espaco,
     balanco: 0,
+    clima: fase.clima,
   }));
   const sorteados = [];
 
@@ -360,6 +513,9 @@ function criaTrechos() {
     //O visual nunca repete o do trecho anterior (antes do modo vem a Masmorra).
     const visualAnterior = ultimo ? ultimo.visual : FASES.length - 1;
     const visual = sorteia([...FASES.keys(), MISTURA].filter(v => v !== visualAnterior));
+    //O clima tambem nunca repete o anterior.
+    const climaAnterior = ultimo ? ultimo.clima : fixos[fixos.length - 1].clima;
+    const clima = sorteia(Object.values(CLIMAS).filter(c => c !== climaAnterior));
     const nome = visual === MISTURA ? 'Mistura' : FASES[visual].nome;
     return {
       aviso: `${nome}: ${desafio.nome}`,
@@ -368,6 +524,7 @@ function criaTrechos() {
       velocidade: VELOCIDADE_ALEATORIO,
       espaco: desafio.espaco,
       balanco: desafio.balanco,
+      clima,
     };
   }
 
