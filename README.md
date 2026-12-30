@@ -19,6 +19,9 @@ Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendri
 
 **Medalhas:** bronze (10 pontos), prata (20), ouro (30), platina (40) e diamante (60).
 
+## Como abrir
+Baixe o projeto e abra o `index.html` no navegador. Não precisa instalar nada.
+
 ## Como jogar
 - **Voar:** clique, toque, Espaço, seta para cima ou Enter
 - **Pausa:** tecla P, Esc ou o botão no canto da tela; o jogo também pausa ao trocar de aba ou janela
@@ -30,3 +33,6 @@ Cada obstáculo vale 1 ponto. No caminho aparecem itens (livro, cartucho, pendri
 - Medalhas e imagem de fundo: geradas por IA
 - Músicas e ícone: fornecidos pelo autor do projeto
 - Fonte: VT323, do Google Fonts
+
+## Licença
+[MIT](LICENSE)
